@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ragini Sarkar — Full Stack Developer</title>
+    <meta name="description" content="Portfolio of Ragini Sarkar, Full Stack Developer in Mumbai. Node.js, React and Next.js applications, integrations and secure role-based systems." />
+    <meta name="theme-color" content="#040306" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      // set theme before first paint (no flash)
+      try {
+        var t = localStorage.getItem('theme');
+        if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#plain">Skip to plain-text version</a>
+
+    <div id="scroll-space" aria-hidden="true"></div>
+    <canvas id="world" aria-hidden="true"></canvas>
+
+    <!-- Thin golden frame: faint at rest, lit near the pointer -->
+    <div class="frame" aria-hidden="true">
+      <div class="lines"></div>
+      <div class="lit"></div>
+    </div>
+    <div class="flash" aria-hidden="true"></div>
+
+    <header class="hud">
+      <a class="mark" href="#" id="mark" aria-label="Back to start"></a>
+      <div class="hud-right">
+        <button id="plain-btn" type="button">Plain view</button>
+        <button id="theme-btn" type="button" aria-label="Switch between night and day"><span id="theme-label">Day</span></button>
+      </div>
+    </header>
+
+    <nav class="rail" aria-label="Scenes"><ol id="rail"></ol></nav>
+
+    <div class="opening" id="opening"></div>
+
+    <div class="captions" id="captions"></div>
+
+    <p class="hint" id="hint" aria-live="polite"><span class="hint-line"></span><span id="hint-text"></span></p>
+
+    <div class="tip" id="tip" role="status"></div>
+    <div class="cursor" id="cursor" aria-hidden="true"></div>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- Project Portal Modal -->
+    <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
+      <button class="panel-x" id="panel-x" type="button">Close <span>esc</span></button>
+      <p class="panel-k" id="panel-k"></p>
+      <h2 id="panel-title"></h2>
+      <p class="panel-y" id="panel-y"></p>
+      <p class="panel-b" id="panel-b"></p>
+      <ul class="chips" id="panel-chips"></ul>
+      <a class="btn" id="panel-link" target="_blank" rel="noopener">Visit project <span aria-hidden="true">↗</span></a>
+    </aside>
+
+    <!-- Backend Database Modal: Nova ERP <-> Zoho Sync Pipeline -->
+    <aside class="panel db-modal" id="db-modal" role="dialog" aria-modal="true" aria-labelledby="db-modal-title" hidden>
+      <button class="panel-x" id="db-modal-x" type="button">Close <span>esc</span></button>
+      <p class="panel-k" id="db-modal-k">Backend Integration</p>
+      <h2 id="db-modal-title">Nova ERP ↔ Zoho Sync</h2>
+      <p class="panel-y" id="db-modal-sub">Bidirectional sync pipeline with Mongoose post-save hooks, webhook return loop & nightly self-healing reconciliation</p>
+      <div class="db-flow" id="db-flow"></div>
+      <div class="db-detail-box" id="db-detail-box">
+        <p class="db-detail-tag" id="db-detail-tag">Technical Highlight · Dotlinker Technologies</p>
+        <p class="db-detail-text" id="db-detail-text">Select any node above to inspect its real architectural rationale and code design.</p>
+      </div>
+    </aside>
+
+    <!-- Inside Nova & Projects Portal: Full-Page Interactive React Architecture Experience -->
+    <div id="inside-nova-root" data-lenis-prevent="true" data-lenis-prevent-wheel="true" data-lenis-prevent-touch="true" hidden></div>
+
+    <!-- Frontend Prism Full-Page Showcase: RBAC Matrix, Live Project Showcase, Site Architecture -->
+    <div class="prism-page" id="prism-modal" role="dialog" aria-modal="true" aria-labelledby="prism-modal-title" hidden>
+      <div class="prism-page-backdrop"></div>
+      <div class="prism-page-container">
+        <header class="prism-page-bar">
+          <button class="prism-back-btn" id="prism-modal-x" type="button">
+            <span class="prism-back-arrow" aria-hidden="true">←</span>
+            <span>Back to Universe</span>
+            <kbd>ESC</kbd>
+          </button>
+          <div class="prism-status-pill">
+            <span class="prism-pulse-dot"></span>
+            <span>Frontend Architecture & Systems</span>
+          </div>
+        </header>
+
+        <section class="prism-page-hero">
+          <p class="prism-hero-k">Enterprise Systems Architecture · Dotlinker Technologies</p>
+          <h1 id="prism-modal-title" class="prism-hero-title">The Prismatic Frontend</h1>
+          <p class="prism-hero-desc">
+            Production-grade role-based access control (RBAC), multi-tenant dashboard architectures, client platforms, and high-performance WebGL systems engineering.
+          </p>
+
+          <nav class="prism-tabs" role="tablist" id="prism-tabs">
+            <button class="prism-tab on" type="button" role="tab" data-tab="rbac" aria-selected="true">
+              <span class="tab-num">01</span> Roles & RBAC Matrix
+            </button>
+            <button class="prism-tab" type="button" role="tab" data-tab="browser" aria-selected="false">
+              <span class="tab-num">02</span> Live Projects Showcase
+            </button>
+            <button class="prism-tab" type="button" role="tab" data-tab="inspect" aria-selected="false">
+              <span class="tab-num">03</span> Site Architecture & Specs
+            </button>
+          </nav>
+        </section>
+
+        <main class="prism-page-body">
+          <div class="prism-tab-pane on" id="tab-pane-rbac"></div>
+          <div class="prism-tab-pane" id="tab-pane-browser"></div>
+          <div class="prism-tab-pane" id="tab-pane-inspect"></div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Accessible Plain View with Sticky Navigation & Robust History Back -->
+    <section class="plain" id="plain" role="dialog" aria-modal="true" aria-label="Plain-text version" data-lenis-prevent hidden>
+      <div class="plain-nav" id="plain-nav">
+        <button class="plain-back" id="plain-close" type="button" aria-label="Back to 3D Experience">
+          <span class="plain-arrow">←</span> Back to 3D Experience
+        </button>
+        <span class="plain-title-badge">Curriculum Vitae</span>
+        <button class="plain-theme-btn" id="plain-theme-toggle" type="button">Theme</button>
+      </div>
+      <div class="plain-inner" id="plain-inner"></div>
+    </section>
+
+    <noscript>
+      <p style="position:fixed;inset:0;display:grid;place-items:center;color:#d9b45a;background:#040306;font:16px Georgia,serif;padding:2rem;text-align:center">
+        This portfolio is an interactive 3D experience and needs JavaScript. Please enable it.
+      </p>
+    </noscript>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

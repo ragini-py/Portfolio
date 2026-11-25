@@ -1,0 +1,2374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Systems Architecture & Projects Directory | Ragini Sarkar</title>
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300;1,9..144,400&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="/projects-sim-data.js"></script>
+  <style>
+  /* Layout: a fixed WebGL world behind four scroll stages (intro, data model, workflows, roles) and an outro.
+     Text and controls sit on the left, the 3D scene is shifted right. Night is the default; day swaps the tokens. */
+  :root {
+    --bg: #07060c; --panel: rgba(10, 8, 17, 0.78); --ink: #f3ecd9; --dim: #a39b88; --line: #4a3f22;
+    --gold: #d9b45a; --hi: #ffe3a0; --ok: #54d38a; --warn: #f0a24a; --bad: #ff7a7a; --wash: #17131f;
+    --font-d: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-b: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-m: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6efdd; --panel: rgba(255, 250, 238, 0.86); --ink: #1a140a; --dim: #5a503f; --line: #c4ad78;
+      --gold: #7d5805; --hi: #a06800; --ok: #17703f; --warn: #a14c06; --bad: #a42626; --wash: #ece0c2;
+      color-scheme: light;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f6efdd; --panel: rgba(255, 250, 238, 0.86); --ink: #1a140a; --dim: #5a503f; --line: #c4ad78;
+    --gold: #7d5805; --hi: #a06800; --ok: #17703f; --warn: #a14c06; --bad: #a42626; --wash: #ece0c2;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; cursor: default; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-b); font-size: 15px; line-height: 1.55; cursor: default; }
+  button, a, .p-card-btn, .proj-tab, .btn, .filter-chip, [role="button"], .next li, .spec-btn, .spec-close { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--hi); outline-offset: 3px; }
+  em { font-style: italic; color: var(--gold); }
+
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+  .frame { position: fixed; inset: 10px; border: 1px solid var(--line); pointer-events: none; z-index: 5; opacity: 0.7; }
+  .frame::before, .frame::after { content: ''; position: absolute; width: 14px; height: 14px; border: 1px solid var(--gold); }
+  .frame::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .frame::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+  /* HUD */
+  .hud { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 22px max(26px, env(safe-area-inset-right, 0px)) 0 max(26px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+  .hud-left { display: flex; align-items: center; gap: 14px; }
+  .btn-back { display: inline-flex; align-items: center; gap: 6px; font: 500 10.5px var(--font-m); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); transition: all 0.25s; }
+  .btn-back:hover { border-color: var(--gold); color: var(--hi); }
+  .btn-back kbd { font-size: 9px; opacity: 0.6; padding: 0 3px; border: 1px solid currentColor; border-radius: 2px; }
+  .brand { font: 600 12.5px var(--font-m); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+  
+  /* Project Simulator Dropdown in HUD */
+  .proj-select-wrap { position: relative; }
+  .proj-select-btn { display: inline-flex; align-items: center; gap: 7px; font: 500 10.5px var(--font-m); letter-spacing: 0.1em; text-transform: uppercase; color: var(--hi); padding: 6px 12px; border: 1px solid var(--gold); border-radius: 999px; background: color-mix(in srgb, var(--panel) 82%, var(--gold) 18%); transition: all 0.2s; cursor: pointer; }
+  .proj-select-btn:hover { background: var(--gold); color: var(--bg); }
+  .proj-select-btn .arrow { font-size: 8px; transition: transform 0.2s; }
+  .proj-select-wrap.open .arrow { transform: rotate(180deg); }
+  .proj-dropdown { position: absolute; top: calc(100% + 6px); left: 0; min-width: 270px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55); padding: 6px; display: none; flex-direction: column; gap: 2px; z-index: 100; }
+  .proj-select-wrap.open .proj-dropdown, .proj-dropdown.open { display: flex; }
+  .proj-dropdown[hidden] { display: none !important; }
+  :root[data-theme="light"] .proj-dropdown { box-shadow: 0 16px 36px rgba(100, 80, 40, 0.2); }
+  .proj-dropdown button { text-align: left; padding: 8px 10px; font: 500 11px var(--font-m); letter-spacing: 0.04em; color: var(--dim); border-radius: 4px; border: 0; background: transparent; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: space-between; }
+  .proj-dropdown button:hover, .proj-dropdown button.active { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--hi); }
+  .proj-dropdown button.active::after { content: '✓'; color: var(--gold); font-weight: bold; }
+
+  .rail { display: flex; gap: 4px; align-items: center; }
+  .rail button { font: 500 10.5px var(--font-m); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); padding: 7px 10px; border: 1px solid transparent; transition: color 0.25s, border-color 0.25s; }
+  .rail button:hover { color: var(--ink); }
+  .rail button[aria-current="true"] { color: var(--hi); border-color: var(--line); }
+  .rail button.proj-tab { color: var(--gold); }
+  .mode { font: 500 10.5px var(--font-m); letter-spacing: 0.14em; text-transform: uppercase; padding: 7px 11px; border: 1px solid var(--line); color: var(--dim); transition: all 0.25s; }
+  .mode:hover { color: var(--hi); border-color: var(--gold); }
+
+  /* stages */
+  main { position: relative; z-index: 10; pointer-events: none; }
+  .sec { position: relative; }
+  .sec.intro { height: 140vh; }
+  .sec.ch { height: 190vh; }
+  .stick { position: sticky; top: 0; height: 100vh; display: flex; align-items: center;
+    padding: 70px max(26px, 6vw, env(safe-area-inset-right, 0px)) 40px max(26px, 6vw, env(safe-area-inset-left, 0px)); }
+  .col { width: min(440px, 100%); display: grid; gap: 14px; min-width: 0; }
+  .eyebrow { font: 500 11px var(--font-m); letter-spacing: 0.24em; text-transform: uppercase; color: var(--gold); margin: 0; }
+  h1, h2 { font: italic 300 clamp(34px, 5.6vw, 64px) / 1.02 var(--font-d); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+  h2 { font-size: clamp(30px, 4.2vw, 50px); }
+  .lede { color: var(--dim); margin: 0; max-width: 46ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font: 500 10.5px var(--font-m); letter-spacing: 0.1em; text-transform: uppercase; padding: 7px 11px; border: 1px solid var(--line); background: var(--panel); }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  .chip.sim i { background: var(--hi); }
+  .cue { font: 400 11px var(--font-m); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; gap: 12px; }
+  .cue::before { content: ''; width: 36px; height: 1px; background: var(--gold); }
+
+  .panel { pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); padding: 16px 18px; display: grid; grid-auto-rows: max-content; gap: 12px; min-width: 0; max-height: 62vh; overflow: auto; }
+  .panel h3 { font: 500 10.5px var(--font-m); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin: 0; }
+  .caption { margin: 0; font-size: 13.5px; color: var(--dim); min-height: 6.2em; }
+  .caption b { display: block; color: var(--ink); font: 500 12.5px var(--font-m); letter-spacing: 0.03em; margin-bottom: 4px; }
+  .caption code { font: 400 11.5px var(--font-m); color: var(--gold); word-break: break-word; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .pill { font: 400 11px var(--font-m); padding: 5px 9px; border: 1px solid var(--line); color: var(--dim); transition: all 0.25s; }
+  .pill:hover, .pill[aria-pressed="true"] { color: var(--bg); background: var(--hi); border-color: var(--hi); }
+  .pill.no { text-decoration: line-through; text-decoration-color: var(--bad); }
+  .pill.no[aria-pressed="true"] { color: var(--bg); background: var(--bad); border-color: var(--bad); }
+
+  /* workflow console */
+  .status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .sku { font: 500 12px var(--font-m); }
+  .badge { font: 500 10.5px var(--font-m); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 9px; border: 1px solid currentColor; white-space: nowrap; transition: color 0.3s; }
+  .badge[data-s="not_synced"] { color: var(--dim); }
+  .badge[data-s="queued"], .badge[data-s="syncing"] { color: var(--warn); }
+  .badge[data-s="synced"] { color: var(--ok); }
+  .badge[data-s="failed"], .badge[data-s="conflict"] { color: var(--bad); }
+  .badge[data-s="syncing"]::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 7px; animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  .states { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+  .states li { font: 400 10px var(--font-m); padding: 3px 7px; border: 1px solid var(--line); color: var(--dim); transition: all 0.25s; }
+  .states li.on { color: var(--bg); background: var(--hi); border-color: var(--hi); }
+  .group { display: grid; gap: 7px; }
+  .group h4 { margin: 0; font: 500 10px var(--font-m); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { font: 500 10.5px var(--font-m); letter-spacing: 0.1em; text-transform: uppercase; padding: 9px 12px; border: 1px solid var(--hi); transition: background 0.25s, color 0.25s; }
+  .btn:hover:not(:disabled) { background: var(--hi); color: var(--bg); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn.q { border-color: var(--line); color: var(--dim); }
+  .btn.q:hover:not(:disabled) { border-color: var(--hi); }
+  .log { margin: 0; padding: 0; list-style: none; font: 400 11.5px / 1.5 var(--font-m); color: var(--dim); display: grid; gap: 4px; }
+  .log li b { font-weight: 500; color: var(--gold); margin-right: 6px; }
+  .log li.bad b { color: var(--bad); }
+  .log li.ok b { color: var(--ok); }
+  .log li:not(:last-child) { opacity: 0.65; }
+
+  /* roles */
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); }
+  .seg button { font: 500 10.5px var(--font-m); letter-spacing: 0.08em; text-transform: uppercase; padding: 10px 4px; border-right: 1px solid var(--line); color: var(--dim); transition: all 0.25s; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-checked="true"] { background: var(--hi); color: var(--bg); }
+
+  /* 3D labels */
+  #labels { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
+  .lab { position: absolute; left: 0; top: 0; font: 500 10.5px var(--font-m); letter-spacing: 0.08em; color: var(--ink); white-space: nowrap; padding: 3px 7px; background: var(--panel); border: 1px solid var(--line); transition: border-color 0.2s, color 0.2s; will-change: transform; }
+  .lab:hover, .lab.on { border-color: var(--hi); color: var(--hi); }
+  .lab.ref { border-style: dashed; }
+  .lab.bad { border-color: var(--bad); color: var(--bad); }
+
+  /* outro */
+  .outro { height: 100vh; position: relative; display: flex; align-items: center; padding: 70px max(26px, 6vw, env(safe-area-inset-right, 0px)) 40px max(26px, 6vw, env(safe-area-inset-left, 0px)); }
+  .outro .col { width: min(760px, 100%); }
+  .next { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; pointer-events: auto; }
+  .next li { background: var(--panel); border: 1px dashed var(--line); padding: 0; display: block; cursor: pointer; transition: all 0.25s; border-radius: 4px; overflow: hidden; }
+  .next li:hover { border-color: var(--gold); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+  .next button { width: 100%; height: 100%; padding: 14px 16px; text-align: left; display: grid; gap: 5px; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .next b { font: italic 300 18px var(--font-d); color: var(--gold); }
+  .next span { font: 400 11px var(--font-m); color: var(--dim); line-height: 1.4; }
+  .foot { font: 400 11.5px var(--font-m); color: var(--dim); margin: 0; }
+
+  /* Projects Modal Overlay */
+  .projects-modal { position: fixed; inset: 0; z-index: 100; background: rgba(7, 6, 12, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); display: flex; justify-content: center; align-items: flex-start; padding: 75px 24px 50px; overflow-y: auto; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+  :root[data-theme="light"] .projects-modal { background: rgba(246, 239, 221, 0.94); }
+  .projects-modal.open { opacity: 1; pointer-events: auto; }
+  .projects-inner { width: min(1160px, 100%); display: grid; gap: 24px; }
+  .projects-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+  .projects-header .sub { color: var(--dim); font-size: 14px; margin: 6px 0 0; max-width: 65ch; }
+  
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .filter-chip { font: 500 10.5px var(--font-m); letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); background: var(--panel); transition: all 0.25s; cursor: pointer; }
+  .filter-chip:hover, .filter-chip.active { color: var(--bg); background: var(--gold); border-color: var(--gold); }
+
+  .projects-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+  .p-card { background: var(--panel); border: 1px solid var(--line); padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; border-radius: 6px; transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s; }
+  .p-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .p-card.featured { grid-column: 1 / -1; border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--panel) 88%, var(--gold) 12%); }
+  .p-card-top { display: grid; gap: 8px; }
+  .p-card h3 { font: italic 300 24px var(--font-d); margin: 0; color: var(--ink); }
+  .p-card.featured h3 { font-size: clamp(24px, 3vw, 32px); }
+  .p-card p { margin: 0; font-size: 13.5px; color: var(--dim); line-height: 1.55; }
+  .p-card-meta { display: flex; flex-wrap: wrap; gap: 8px; font: 500 10.5px var(--font-m); color: var(--gold); text-transform: uppercase; letter-spacing: 0.08em; }
+  .p-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+  .p-card-tag { font: 400 10px var(--font-m); padding: 2px 7px; border: 1px solid var(--line); border-radius: 3px; color: var(--dim); background: rgba(0,0,0,0.15); }
+  :root[data-theme="light"] .p-card-tag { background: rgba(255,255,255,0.4); }
+  .p-card-specs { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; font-size: 12.5px; color: var(--dim); }
+  .p-card-specs li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
+  .p-card-specs li::before { content: '▸'; color: var(--gold); font-size: 11px; margin-top: 2px; }
+  .p-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; }
+  .p-card-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 10.5px var(--font-m); letter-spacing: 0.1em; text-transform: uppercase; padding: 8px 14px; border-radius: 3px; text-decoration: none; cursor: pointer; transition: all 0.25s; }
+  .p-card-btn.primary { background: var(--gold); color: var(--bg); font-weight: 500; border: 1px solid var(--gold); }
+  .p-card-btn.primary:hover { background: var(--hi); border-color: var(--hi); }
+  .p-card-btn.secondary { background: transparent; border: 1px solid var(--gold); color: var(--gold); }
+  .p-card-btn.secondary:hover { background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--hi); border-color: var(--hi); }
+  .p-card-btn.outline { background: transparent; border: 1px solid var(--line); color: var(--dim); }
+  .p-card-btn.outline:hover { border-color: var(--gold); color: var(--ink); }
+
+  :root[data-theme="light"] .panel { background: rgba(253, 250, 244, 0.95); border-color: #c4ad78; box-shadow: 0 8px 24px rgba(100, 80, 40, 0.1); }
+  :root[data-theme="light"] .p-card { background: #fdfbf7; box-shadow: 0 4px 18px rgba(100, 80, 40, 0.08); }
+  :root[data-theme="light"] .p-card-btn.primary { color: #ffffff; }
+  :root[data-theme="light"] .p-card-btn.primary:hover { color: #ffffff; }
+  :root[data-theme="light"] .btn:not(.q) { background: color-mix(in srgb, var(--gold) 15%, transparent); color: var(--gold); font-weight: 600; }
+  :root[data-theme="light"] .btn:not(.q):hover:not(:disabled) { background: var(--gold); color: #ffffff; }
+  :root[data-theme="light"] .btn.q:hover:not(:disabled) { border-color: var(--gold); color: var(--ink); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+  :root[data-theme="light"] .pill:hover, :root[data-theme="light"] .pill[aria-pressed="true"] { color: #ffffff; }
+  :root[data-theme="light"] .states li.on { color: #ffffff; }
+  :root[data-theme="light"] .filter-chip:hover, :root[data-theme="light"] .filter-chip.active { color: #ffffff; }
+  :root[data-theme="light"] .next li { background: rgba(253, 250, 244, 0.95); }
+
+  /* Spec Modal */
+  .spec-modal { position: fixed; inset: 0; z-index: 120; background: rgba(4, 3, 8, 0.93); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); display: flex; justify-content: center; align-items: flex-start; padding: 60px 20px 40px; overflow-y: auto; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+  :root[data-theme="light"] .spec-modal { background: rgba(246, 239, 221, 0.94); }
+  .spec-modal.open { opacity: 1; pointer-events: auto; }
+  .spec-inner { width: min(880px, 100%); background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; padding: 28px; display: grid; gap: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .spec-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  .spec-table { width: 100%; border-collapse: collapse; font: 400 12px var(--font-m); }
+  .spec-table th, .spec-table td { padding: 8px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .spec-table th { background: color-mix(in srgb, var(--gold) 15%, transparent); color: var(--gold); text-transform: uppercase; letter-spacing: 0.1em; font-size: 10px; }
+  .spec-table td code { color: var(--gold); font-size: 11px; }
+
+  .nogl #gl { display: none; }
+
+  @media (max-width: 820px) {
+    .rail { display: none; }
+    .stick { align-items: flex-end; padding-bottom: 22px; }
+    .stick.intro-s { align-items: flex-end; }
+    .lede { display: none; }
+    .panel { max-height: 46vh; }
+    h2 { font-size: clamp(26px, 8vw, 38px); }
+    .frame { inset: 6px; }
+  }
+  @media (max-height: 640px) { .lede { display: none; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .badge[data-s="syncing"]::before { animation: none; } * { transition-duration: 0.01s !important; } }
+  </style>
+</head>
+<body>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="frame" aria-hidden="true"></div>
+<div id="labels"></div>
+
+<header class="hud">
+  <div class="hud-left">
+    <button class="btn-back" id="btn-back" type="button" aria-label="Return to portfolio">
+      <span>← Universe</span> <kbd>ESC</kbd>
+    </button>
+    <span class="brand">Ragini Sarkar · Systems Architecture</span>
+  </div>
+  <div class="proj-select-wrap" id="proj-select-wrap">
+    <button type="button" class="proj-select-btn" id="proj-select-btn" aria-haspopup="true" aria-expanded="false">
+      <span style="opacity:0.65">System:</span>
+      <span id="proj-cur-title">Nova Global Trade</span>
+      <span class="arrow">▾</span>
+    </button>
+    <div class="proj-dropdown" id="proj-dropdown" hidden>
+      <button type="button" data-pick-sim="novagts" class="active">Nova Global Trade Solutions</button>
+      <button type="button" data-pick-sim="synkhealth">Synk Health (HIPAA Diagnostics)</button>
+      <button type="button" data-pick-sim="asktrucker">AskTrucker (Freight Logistics)</button>
+      <button type="button" data-pick-sim="mymoneyorder">MyMoneyOrder (Cross-Border Remittances)</button>
+      <button type="button" data-pick-sim="wowbible">WowBible (Scripture Publishing & CMS)</button>
+      <button type="button" data-pick-sim="kbc">Kolkata Business Club (Executive Network)</button>
+      <button type="button" data-pick-sim="cmsbuilder">Full CMS System Builder (100Coins)</button>
+      <button type="button" data-pick-sim="bansal">Bansal NX (Wholesale E-Commerce)</button>
+    </div>
+  </div>
+  <nav class="rail" aria-label="Chapters">
+    <button type="button" class="proj-tab on" id="tab-projects">All Projects</button>
+    <button type="button" data-go="0">Overview</button>
+    <button type="button" data-go="1">Data Model</button>
+    <button type="button" data-go="2">Workflows</button>
+    <button type="button" data-go="3">Roles & RBAC</button>
+  </nav>
+  <button class="mode" id="mode" type="button" aria-pressed="false">Day</button>
+</header>
+
+<main id="main">
+  <section class="sec intro" aria-labelledby="h-intro">
+    <div class="stick">
+      <div class="col">
+        <p class="eyebrow" id="intro-eyebrow">Interactive 3D Systems Simulation</p>
+        <h1 id="h-intro">Nova Global Trade <em>Architecture</em></h1>
+        <p class="lede" id="intro-lede">Real-time architectural simulation of the production B2B trade-sourcing platform: Mongoose catalog schemas, bidirectional Zoho Inventory sync, distributed MongoDB locks, and 4-tier RBAC access matrix.</p>
+        <ul class="chips" id="intro-chips">
+          <li class="chip"><i></i>Zoho integration: Mongoose hooks & distributed locks</li>
+          <li class="chip sim"><i></i>Simulated production data, no client records</li>
+        </ul>
+        <span class="cue">Scroll</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec ch" id="ch1" aria-labelledby="h-1">
+    <div class="stick">
+      <div class="col">
+        <p class="eyebrow" id="ch1-eyebrow">Topic · Data model</p>
+        <h2 id="h-1">Seven collections, <em>one catalogue.</em></h2>
+        <p class="lede" id="ch1-lede">Products, the Zoho link, stock, alerts, the audit trail and the locks. Hover a box in the scene, or pick one here.</p>
+        <div class="panel">
+          <h3>Entity</h3>
+          <p class="caption" id="er-cap" aria-live="polite"></p>
+          <ul class="pills" id="er-pills"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec ch" id="ch2" aria-labelledby="h-2">
+    <div class="stick">
+      <div class="col">
+        <p class="eyebrow" id="ch2-eyebrow">Topic · Workflows</p>
+        <h2 id="h-2">Push it. <em>Break it.</em></h2>
+        <p class="lede" id="ch2-lede">A product leaves Nova, passes a lock and reaches Zoho. Trigger a failure on purpose and watch what the sync does.</p>
+        <div class="panel">
+          <div class="status"><span class="sku" id="sku-val">DEMO-1001</span><span class="badge" id="badge" data-s="not_synced">not synced</span></div>
+          <ul class="states" id="states" aria-label="Possible sync states">
+            <li data-s="not_synced">not_synced</li><li data-s="queued">queued</li><li data-s="syncing">syncing</li><li data-s="synced">synced</li><li data-s="failed">failed</li><li data-s="conflict">conflict</li>
+          </ul>
+          <div id="flow-actions-container">
+            <div class="group"><h4>Nova to Zoho</h4>
+              <div class="actions">
+                <button class="btn" type="button" data-act="ok">Add to Zoho</button>
+                <button class="btn q" type="button" data-act="err">Zoho error</button>
+                <button class="btn q" type="button" data-act="gone">Deleted in Zoho</button>
+                <button class="btn q" type="button" data-act="race">Two workers</button>
+              </div>
+            </div>
+            <div class="group"><h4>Zoho to Nova</h4>
+              <div class="actions">
+                <button class="btn q" type="button" data-act="hook">Stock update</button>
+                <button class="btn q" type="button" data-act="echo">Echo of our change</button>
+                <button class="btn q" type="button" data-act="clash">SKU clash</button>
+                <button class="btn q" type="button" data-act="night">02:00 reconcile</button>
+              </div>
+            </div>
+          </div>
+          <ul class="log" id="log" aria-live="polite"></ul>
+          <div class="actions"><button class="btn q" type="button" data-act="reset">Reset</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec ch" id="ch3" aria-labelledby="h-3">
+    <div class="stick">
+      <div class="col">
+        <p class="eyebrow" id="ch3-eyebrow">Topic · Roles and access</p>
+        <h2 id="h-3">One API, <em>four products.</em></h2>
+        <p class="lede" id="ch3-lede">Pick a role, then try each door. Allowed requests go through. The rest get a 403.</p>
+        <div class="panel">
+          <div class="seg" role="radiogroup" aria-label="Role" id="seg"></div>
+          <ul class="pills" id="res-pills"></ul>
+          <p class="caption" id="role-cap" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="outro" aria-labelledby="h-out">
+    <div class="col">
+      <p class="eyebrow">Production Architectures</p>
+      <h2 id="h-out">Architecture across <em>seven systems.</em></h2>
+      <p class="lede">Every system authored shares the same rigorous foundation: structured schemas, state machines, and robust auditability. Click any system to launch its interactive 3D architecture simulation.</p>
+      <ul class="next" id="outro-next"></ul>
+      <p class="foot">Statuses, fields, and models reflect authoritative production codebases. Click any card to launch its 3D simulation or view schemas.</p>
+    </div>
+  </section>
+</main>
+
+<!-- Projects Directory Modal -->
+<div class="projects-modal" id="projects-modal" aria-hidden="true">
+  <div class="projects-inner">
+    <div class="projects-header">
+      <div>
+        <p class="eyebrow">Engineering Systems Portfolio</p>
+        <h2>Production <em>Projects Directory.</em></h2>
+        <p class="sub">Architectural breakdown, data models, state machines, and distributed locking across real-world enterprise platforms authored by Ragini Sarkar.</p>
+        <div class="filter-chips">
+          <button type="button" class="filter-chip active" data-filter="all">All Systems (6)</button>
+          <button type="button" class="filter-chip" data-filter="b2b">B2B & Sourcing</button>
+          <button type="button" class="filter-chip" data-filter="healthcare">Healthcare & HIPAA</button>
+          <button type="button" data-filter="logistics" class="filter-chip">Logistics & Safety</button>
+          <button type="button" data-filter="fintech" class="filter-chip">Fintech & Security</button>
+          <button type="button" data-filter="publishing" class="filter-chip">Publishing & Media</button>
+        </div>
+      </div>
+      <button class="btn" id="close-projects" type="button">Close ✕</button>
+    </div>
+
+    <div class="projects-grid">
+      <!-- Nova Global Trade Solutions (Featured Hero Card) -->
+      <div class="p-card featured" data-cat="b2b">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>B2B Trade & Sourcing</span> · <span>Lead Integrator</span> · <span>Flagship 3D Simulation</span></div>
+          <h3>Nova Global Trade Solutions</h3>
+          <p>A global B2B trade and sourcing platform connecting international buyers, suppliers, and enterprise administrators to manage multi-currency product catalogs, RFQs, vendor compliance, and bidirectional inventory synchronization.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">React 18</span>
+            <span class="p-card-tag">Vite 6</span>
+            <span class="p-card-tag">Node.js</span>
+            <span class="p-card-tag">Express</span>
+            <span class="p-card-tag">MongoDB</span>
+            <span class="p-card-tag">Mongoose</span>
+            <span class="p-card-tag">Zoho Inventory API</span>
+            <span class="p-card-tag">Docker</span>
+            <span class="p-card-tag">Vercel</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Bidirectional Zoho Inventory sync with Mongoose post-save hooks & inbound webhook return loop</li>
+            <li>Distributed TTL mutex locks (AppLockManager, MongoLockManager) preventing worker race conditions</li>
+            <li>Multi-tenant RBAC pipeline enforcing discrete boundaries across 4 actor classes</li>
+            <li>Automated nightly 02:00 AM 3-way reconciliation batch service for vendors, products, and BOMs</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="novagts" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="novagts" type="button">View Schemas & Locks ↗</button>
+        </div>
+      </div>
+
+      <!-- Synk Health -->
+      <div class="p-card" data-cat="healthcare">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>Healthcare & Diagnostics</span> · <span>HIPAA Compliant</span></div>
+          <h3>Synk Health</h3>
+          <p>Medical laboratory administration and patient diagnostics dashboard enabling patients to book pathology tests, lab partners to manage specimen collection and diagnostic reports, and administrators to oversee compliance, packages, and payments.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">React 19</span>
+            <span class="p-card-tag">Vite</span>
+            <span class="p-card-tag">Node.js</span>
+            <span class="p-card-tag">Express</span>
+            <span class="p-card-tag">MongoDB</span>
+            <span class="p-card-tag">AES-256-GCM</span>
+            <span class="p-card-tag">TanStack Query</span>
+            <span class="p-card-tag">Tailwind CSS</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Field-level AES-256-GCM encryption for patient test results, cryptographically decoupled from PHI</li>
+            <li>LOINC standardized pathology test result ingestion and automated reference range mapping</li>
+            <li>6-stage order status state machine (booked → confirmed → sample_collected → processing → completed)</li>
+            <li>Role-segregated access controls separating lab partner workstation from admin compliance and billing</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="synkhealth" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="synkhealth" type="button">View Technical Schema ↗</button>
+          <a class="p-card-btn outline" href="https://synk-health-l.dotlinkertech.com/" target="_blank" rel="noopener">Visit Platform ↗</a>
+        </div>
+      </div>
+
+      <!-- AskTrucker -->
+      <div class="p-card" data-cat="logistics">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>Logistics & Freight</span> · <span>Safety Marketplace</span></div>
+          <h3>AskTrucker</h3>
+          <p>Freight logistics platform connecting verified commercial motor carriers with qualified drivers across national freight corridors with real-time lane matching and FMCSA safety verification.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">Next.js</span>
+            <span class="p-card-tag">React</span>
+            <span class="p-card-tag">Node.js</span>
+            <span class="p-card-tag">Express</span>
+            <span class="p-card-tag">MongoDB</span>
+            <span class="p-card-tag">Stripe API</span>
+            <span class="p-card-tag">Twilio SMS</span>
+            <span class="p-card-tag">Tailwind CSS</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Automated USDOT & MC operating authority verification API lookup pipeline</li>
+            <li>Tiered Stripe checkout for gig postings ($50 standard, $100 highlighted, $200 urgent)</li>
+            <li>Unverified carrier quarantine pipeline preventing non-compliant dispatch</li>
+            <li>Commercial Driver's License (CDL) verification & application workflow</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="asktrucker" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="asktrucker" type="button">View Technical Schema ↗</button>
+          <a class="p-card-btn outline" href="https://www.asktrucker-f.dotlinkertech.com/about" target="_blank" rel="noopener">Visit Platform ↗</a>
+        </div>
+      </div>
+
+      <!-- MyMoneyOrder -->
+      <div class="p-card" data-cat="fintech">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>Fintech & Remittances</span> · <span>Zero-Trust Security</span></div>
+          <h3>MyMoneyOrder</h3>
+          <p>High-security cross-border remittance and international money order transfer platform with strict KYC compliance, auditability, and automated banking webhooks.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">Node.js</span>
+            <span class="p-card-tag">Express</span>
+            <span class="p-card-tag">React</span>
+            <span class="p-card-tag">MongoDB</span>
+            <span class="p-card-tag">Mongoose</span>
+            <span class="p-card-tag">JWT Token Rotation</span>
+            <span class="p-card-tag">2FA OTP</span>
+            <span class="p-card-tag">REST API</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Single-use rotating refresh token architecture in MongoDB Session store with automatic reuse detection</li>
+            <li>Two-Factor Authentication (2FA) via time-based OTP with rate-limiting</li>
+            <li>Idempotent transaction processing with MongoDB transactional sessions</li>
+            <li>Immutable audit log tracking all monetary adjustments and KYC approvals</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="mymoneyorder" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="mymoneyorder" type="button">View Technical Schema ↗</button>
+        </div>
+      </div>
+
+      <!-- WowBible -->
+      <div class="p-card" data-cat="publishing">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>Publishing & Scripture CMS</span> · <span>Next.js 16</span></div>
+          <h3>WowBible</h3>
+          <p>Scripture publishing platform and headless CMS powering multi-language scripture translation, synchronized audio streaming narration, and verse media sharing.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">Next.js 16</span>
+            <span class="p-card-tag">React</span>
+            <span class="p-card-tag">Node.js</span>
+            <span class="p-card-tag">GraphQL</span>
+            <span class="p-card-tag">GitLab CI/CD</span>
+            <span class="p-card-tag">Docker</span>
+            <span class="p-card-tag">Tailwind CSS</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Migrated legacy frontend to Next.js 16 App Router with server-side rendering (SSR) and ISR</li>
+            <li>Synchronized audio streaming narration player with verse timestamp cues and verse highlights</li>
+            <li>Multi-language scripture publishing CMS with translation workflow</li>
+            <li>Containerized multi-stage GitLab deployment pipeline to Linux VPS</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="wowbible" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="wowbible" type="button">View Technical Schema ↗</button>
+          <a class="p-card-btn outline" href="https://wowbible.org/" target="_blank" rel="noopener">Visit Platform ↗</a>
+        </div>
+      </div>
+
+      <!-- Kolkata Business Club (KBC) -->
+      <div class="p-card" data-cat="b2b">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>Executive B2B Network</span> · <span>Founder Platform</span></div>
+          <h3>Kolkata Business Club</h3>
+          <p>Exclusive B2B networking and executive community platform for business founders and enterprise leaders in Kolkata.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">React</span>
+            <span class="p-card-tag">Node.js</span>
+            <span class="p-card-tag">Express</span>
+            <span class="p-card-tag">MongoDB</span>
+            <span class="p-card-tag">Mongoose</span>
+            <span class="p-card-tag">Canvas Palette Extraction</span>
+            <span class="p-card-tag">QR/NFC API</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Dynamic digital member card with NFC and QR code integration</li>
+            <li>Client-side color palette extraction from company logos via HTML5 canvas</li>
+            <li>Founder requirement exchange board with direct founder-to-founder messaging</li>
+            <li>Tiered membership validation (Executive, Corporate, Patron)</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="kbc" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="kbc" type="button">View Technical Schema ↗</button>
+        </div>
+      </div>
+
+      <!-- Full CMS System Builder (100Coins) -->
+      <div class="p-card" data-cat="enterprise">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>Enterprise CPaaS & CMS</span> · <span>Next.js 16 App Router</span></div>
+          <h3>Full CMS System Builder (100Coins)</h3>
+          <p>Enterprise CPaaS and telecommunications portal featuring a modular No-Code Page Builder CMS, global 80+ CSS token theming engine, and dynamic lead capture management.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">Next.js 16</span>
+            <span class="p-card-tag">React 19</span>
+            <span class="p-card-tag">TypeScript</span>
+            <span class="p-card-tag">Tailwind CSS 4</span>
+            <span class="p-card-tag">MongoDB</span>
+            <span class="p-card-tag">Mongoose</span>
+            <span class="p-card-tag">Tiptap</span>
+            <span class="p-card-tag">Nodemailer</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Dynamic No-Code Section Registry with Tiptap rich-text composition</li>
+            <li>Centralized runtime CSS custom property engine (80+ tokens) with zero virtual DOM overhead</li>
+            <li>Dynamic public route SSR/ISR caching with automated lead ingestion and SMTP dispatch</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="cmsbuilder" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="cmsbuilder" type="button">View Technical Schema ↗</button>
+        </div>
+      </div>
+
+      <!-- Bansal NX -->
+      <div class="p-card" data-cat="b2b">
+        <div class="p-card-top">
+          <div class="p-card-meta"><span>Wholesale E-Commerce</span> · <span>High Concurrency</span></div>
+          <h3>Bansal NX</h3>
+          <p>Wholesale and retail fashion e-commerce platform handling dynamic multi-tier volume pricing, bulk cart orders, inventory reserve locks, and automated invoicing.</p>
+          <div class="p-card-tags">
+            <span class="p-card-tag">React</span>
+            <span class="p-card-tag">Node.js</span>
+            <span class="p-card-tag">PostgreSQL</span>
+            <span class="p-card-tag">Razorpay SDK</span>
+            <span class="p-card-tag">Redux Toolkit</span>
+            <span class="p-card-tag">Bootstrap</span>
+          </div>
+          <ul class="p-card-specs">
+            <li>Multi-tier wholesale discount matrix calculated dynamically at checkout</li>
+            <li>Optimistic inventory cart reservation preventing checkout over-allocation</li>
+            <li>Seamless Razorpay webhook verification and automated invoice generation</li>
+          </ul>
+        </div>
+        <div class="p-card-actions">
+          <button class="p-card-btn primary sim-switch-btn" data-sim="bansal" type="button">✦ Enter 3D Architecture Simulation →</button>
+          <button class="p-card-btn secondary spec-btn" data-spec="bansal" type="button">View Technical Schema ↗</button>
+          <a class="p-card-btn outline" href="https://share.google/ioOHhRhKQbQFpLh3T" target="_blank" rel="noopener">Visit Platform ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Technical Specification Modal -->
+<div class="spec-modal" id="spec-modal" aria-hidden="true">
+  <div class="spec-inner">
+    <div class="spec-header">
+      <div>
+        <p class="eyebrow" id="spec-eyebrow">Database Architecture & Schema</p>
+        <h2 id="spec-title" style="font-size:24px;">Technical Specification</h2>
+      </div>
+      <button class="btn spec-close" id="spec-close" type="button">Close ✕</button>
+    </div>
+    <div id="spec-content"></div>
+  </div>
+</div>
+
+<script src="/three.r128.min.js"></script>
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var root = document.documentElement;
+
+  /* ── Theme tokens → JS ─────────────────────────────── */
+  var T = {};
+  function cssv(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+  function readTheme() {
+    var savedTheme = null;
+    try { savedTheme = localStorage.getItem('theme'); } catch (e) {}
+    if (savedTheme && (savedTheme === 'light' || savedTheme === 'dark')) {
+      root.setAttribute('data-theme', savedTheme);
+    }
+    T = { bg: cssv('--bg'), gold: cssv('--gold'), hi: cssv('--hi'), dim: cssv('--dim'), ink: cssv('--ink'), ok: cssv('--ok'), warn: cssv('--warn'), bad: cssv('--bad') };
+    var c = new THREE.Color(T.bg);
+    T.dark = (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) < 0.5;
+  }
+
+  /* ── Content & Active Simulation ───────────────────── */
+  var initialProjKey = 'novagts';
+  try {
+    var pHash = (location.hash || '').replace('#', '').trim();
+    var pQuery = new URLSearchParams(location.search).get('project');
+    var pLocal = localStorage.getItem('agy_sim_project');
+    if (pHash && window.PROJECTS_DATA && window.PROJECTS_DATA[pHash]) initialProjKey = pHash;
+    else if (pQuery && window.PROJECTS_DATA && window.PROJECTS_DATA[pQuery]) initialProjKey = pQuery;
+    else if (pLocal && window.PROJECTS_DATA && window.PROJECTS_DATA[pLocal]) initialProjKey = pLocal;
+  } catch (e) {}
+
+  var currentProjectKey = initialProjKey;
+  var activeProject = (window.PROJECTS_DATA && window.PROJECTS_DATA[currentProjectKey]) || (window.PROJECTS_DATA && window.PROJECTS_DATA.novagts) || null;
+  var NODES = (activeProject && activeProject.ch1 && activeProject.ch1.nodes) || [];
+  var EDGES = (activeProject && activeProject.ch1 && activeProject.ch1.edges) || [];
+  var RES = (activeProject && activeProject.ch3 && activeProject.ch3.resources) || [];
+  var ROLES = (activeProject && activeProject.ch3 && activeProject.ch3.roles) || [];
+  var ASSUMED = (activeProject && activeProject.ch3 && activeProject.ch3.assumed) || {};
+
+  /* ── Renderer ──────────────────────────────────────── */
+  var canvas = $('#gl');
+  var GL = true, renderer, scene, camera;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
+  } catch (e) { console.error('WebGL init error:', e); GL = false; document.body.classList.add('nogl'); }
+
+  var W = innerWidth, H = innerHeight;
+  var reg = [];
+  function mat(kind, role, op, extra) {
+    var m;
+    if (kind === 'line') m = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
+    else if (kind === 'dash') m = new THREE.LineDashedMaterial({ dashSize: 0.22, gapSize: 0.18, transparent: true, depthWrite: false });
+    else if (kind === 'pts') m = new THREE.PointsMaterial({ size: (extra && extra.size) || 0.08, transparent: true, depthWrite: false, sizeAttenuation: true });
+    else if (kind === 'hit') return new THREE.MeshBasicMaterial({ visible: false });
+    else m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    m.userData = { role: role, op: op };
+    reg.push(m);
+    return m;
+  }
+  function applyMat(m) {
+    m.color.set(T[m.userData.role]);
+    m.opacity = Math.min(1, m.userData.op * (T.dark ? 1 : 1.5));
+    m.blending = T.dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+    m.needsUpdate = true;
+  }
+  function paint(m, role, op) { m.userData.role = role; m.userData.op = op; applyMat(m); }
+  function applyTheme() {
+    readTheme();
+    if (!GL) return;
+    reg.forEach(applyMat);
+    renderer.setClearColor(T.bg, 1);
+    if (scene.fog) scene.fog.color.set(T.bg); else scene.fog = new THREE.FogExp2(T.bg, 0.014);
+  }
+
+  /* ── World ─────────────────────────────────────────── */
+  var Gx = [0, 60, 120, 180];
+  var groups = [], LABS = [], HITS = [];
+  var dust, core0, ring0, sats = [];
+  var nodeObjs = {}, edgeObjs = [], g1pulses = [];
+  var nova, zoho, gate, gateFill, shield, syncLogBox, queueBoxes = [];
+  var outCurve, hookCurve, pk = {};
+  var core3, resObjs = {}, spokes = {};
+
+  function lab(text, obj, k, opts) {
+    var el = document.createElement('button');
+    el.type = 'button'; el.className = 'lab' + (opts && opts.ref ? ' ref' : ''); el.textContent = text;
+    el.style.opacity = 0; el.style.pointerEvents = 'none'; el.tabIndex = -1;
+    $('#labels').appendChild(el);
+    var l = { el: el, obj: obj, k: k, dy: (opts && opts.dy) || -30, dx: (opts && opts.dx) || 0 };
+    LABS.push(l);
+    if (opts && opts.click) el.addEventListener('click', opts.click);
+    if (opts && opts.over) el.addEventListener('pointerenter', opts.over);
+    return l;
+  }
+  function hit(parent, geo, k, kind, id) {
+    var m = new THREE.Mesh(geo, mat('hit'));
+    m.userData = { k: k, kind: kind, id: id };
+    parent.add(m); HITS.push(m);
+    return m;
+  }
+  function wire(geo, role, op) { return new THREE.LineSegments(new THREE.EdgesGeometry(geo), mat('line', role, op)); }
+
+  function build() {
+    for (var i = 0; i < 4; i++) { var g = new THREE.Group(); g.position.x = Gx[i]; scene.add(g); groups.push(g); }
+
+    /* dust spanning all stages */
+    var n = 900, pos = new Float32Array(n * 3);
+    for (i = 0; i < n; i++) { pos[i * 3] = -40 + Math.random() * 280; pos[i * 3 + 1] = (Math.random() - 0.5) * 40; pos[i * 3 + 2] = -30 + Math.random() * 50; }
+    var dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    dust = new THREE.Points(dg, mat('pts', 'dim', 0.55, { size: 0.09 }));
+    scene.add(dust);
+
+    buildIntro(groups[0]); buildData(groups[1]); buildFlow(groups[2]); buildRoles(groups[3]);
+  }
+
+  function buildIntro(g) {
+    core0 = new THREE.Group(); g.add(core0);
+    core0.add(wire(new THREE.IcosahedronGeometry(3.2, 1), 'gold', 0.6));
+    core0.add(wire(new THREE.IcosahedronGeometry(1.7, 0), 'hi', 0.85));
+    var halo = []; for (var i = 0; i < 360; i++) { var a = Math.acos(2 * Math.random() - 1), b = Math.random() * Math.PI * 2, r = 4.6; halo.push(r * Math.sin(a) * Math.cos(b), r * Math.cos(a), r * Math.sin(a) * Math.sin(b)); }
+    var hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(halo, 3));
+    core0.add(new THREE.Points(hg, mat('pts', 'gold', 0.7, { size: 0.07 })));
+    ring0 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.014, 6, 200), mat('mesh', 'gold', 0.6));
+    ring0.rotation.x = Math.PI / 2.4; g.add(ring0);
+    var names = ['Data model', 'Workflows', 'Roles and access'];
+    for (i = 0; i < 3; i++) {
+      var s = new THREE.Group(); g.add(s);
+      s.add(wire(new THREE.OctahedronGeometry(0.55, 0), 'hi', 0.95));
+      hit(s, new THREE.SphereGeometry(1.1, 8, 8), 0, 'jump', i + 1);
+      (function (idx) { lab(names[idx], s, 0, { dy: -34, click: function () { go(idx + 1); } }); })(i);
+      sats.push({ g: s, a: i * Math.PI * 2 / 3 });
+    }
+  }
+
+  function buildData(g, data) {
+    var nodesList = (data && data.nodes) || NODES || [];
+    var edgesList = (data && data.edges) || EDGES || [];
+    var bw = 3.4, bh = 1.15, bd = 1;
+    nodesList.forEach(function (nd) {
+      var gr = new THREE.Group(); gr.position.set(nd.pos[0], nd.pos[1], nd.pos[2]); g.add(gr);
+      var geo = new THREE.BoxGeometry(bw, bh, bd);
+      var edges = new THREE.EdgesGeometry(geo), ls;
+      if (nd.ref) { ls = new THREE.LineSegments(edges, mat('dash', 'gold', 0.8)); ls.computeLineDistances(); }
+      else ls = new THREE.LineSegments(edges, mat('line', 'gold', 0.8));
+      gr.add(ls);
+      var fill = new THREE.Mesh(geo, mat('mesh', 'gold', 0.07)); gr.add(fill);
+      hit(gr, geo, 1, 'node', nd.id);
+      var l = lab(nd.id, gr, 1, { ref: nd.ref, dy: -28, click: function () { selectNode(nd.id); }, over: function () { selectNode(nd.id); } });
+      nodeObjs[nd.id] = { g: gr, ls: ls, fill: fill, lab: l, data: nd };
+    });
+    edgesList.forEach(function (e) {
+      if (!nodeObjs[e.a] || !nodeObjs[e.b]) return;
+      var A = nodeObjs[e.a].g.position, B = nodeObjs[e.b].g.position;
+      var geo = new THREE.BufferGeometry().setFromPoints([A, B]);
+      var line = new THREE.Line(geo, mat('line', 'gold', 0.4)); g.add(line);
+      var dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), mat('mesh', 'hi', 0.95)); g.add(dot);
+      edgeObjs.push({ e: e, line: line, dot: dot, A: A, B: B, off: Math.random(), sp: 0.12 + Math.random() * 0.08 });
+    });
+  }
+
+  function mkPacket(g, role) {
+    var grp = new THREE.Group(); grp.visible = false;
+    var m = mat('mesh', role, 1);
+    var body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), m); grp.add(body);
+    var N = 20, arr = new Float32Array(N * 3);
+    var tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    var tm = mat('line', role, 0.6); var trail = new THREE.Line(tg, tm); trail.frustumCulled = false; g.add(trail);
+    g.add(grp);
+    return { g: grp, body: body, m: m, tm: tm, trail: trail, hist: [], N: N, role: role };
+  }
+  function pkSet(p, v) {
+    p.g.position.copy(v); p.hist.push(v.clone()); if (p.hist.length > p.N) p.hist.shift();
+    var a = p.trail.geometry.attributes.position.array, last = p.hist[p.hist.length - 1];
+    for (var i = 0; i < p.N; i++) { var h = p.hist[Math.max(0, p.hist.length - 1 - i)] || last; a[i * 3] = h.x; a[i * 3 + 1] = h.y; a[i * 3 + 2] = h.z; }
+    p.trail.geometry.attributes.position.needsUpdate = true;
+  }
+  function pkShow(p, v, role) { p.hist = []; p.g.visible = true; p.trail.visible = true; p.g.scale.setScalar(1); paint(p.m, role || p.role, 1); paint(p.tm, role || p.role, 0.6); pkSet(p, v); }
+  function pkHide(p) { p.g.visible = false; p.trail.visible = false; p.hist = []; }
+  function pkRole(p, role) { paint(p.m, role, 1); paint(p.tm, role, 0.6); }
+
+  function buildFlow(g, data) {
+    data = data || (activeProject ? activeProject.ch2 : {
+      originName: 'Nova', destName: 'Zoho Inventory', gateName: 'Lock per product',
+      returnName: 'Webhook', guardName: 'Echo guard', logName: 'Sync log'
+    });
+    if (!nova) {
+      nova = new THREE.Group(); nova.position.set(-7.5, 0, 0); g.add(nova);
+      nova.add(wire(new THREE.IcosahedronGeometry(1.9, 1), 'gold', 0.8));
+      nova.add(wire(new THREE.IcosahedronGeometry(0.9, 0), 'hi', 0.9));
+    }
+    lab(data.originName, nova, 2, { dy: -62 });
+
+    if (!zoho) {
+      zoho = new THREE.Group(); zoho.position.set(7.5, 0, 0); g.add(zoho);
+      zoho.add(wire(new THREE.DodecahedronGeometry(2.0, 0), 'gold', 0.8));
+      zoho.add(wire(new THREE.OctahedronGeometry(0.9, 0), 'hi', 0.9));
+    }
+    lab(data.destName, zoho, 2, { dy: -62 });
+
+    if (queueBoxes.length === 0) {
+      var qx = [-4.9, -4.2, -3.5, -2.8];
+      qx.forEach(function (x) {
+        var b = wire(new THREE.BoxGeometry(0.5, 0.5, 0.5), 'gold', 0.7); b.position.set(x, 0, 0); g.add(b); queueBoxes.push(b);
+      });
+    }
+    var ql = new THREE.Object3D(); ql.position.set(-3.85, 0.6, 0); g.add(ql); lab('Queue', ql, 2, { dy: -14 });
+
+    if (!gate) {
+      gate = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.035, 8, 80), mat('mesh', 'gold', 0.9)); gate.rotation.y = 1.05; gate.position.set(0, 0, 0); g.add(gate);
+      gateFill = new THREE.Mesh(new THREE.CircleGeometry(1.3, 40), mat('mesh', 'gold', 0.0)); gateFill.rotation.y = 1.05; g.add(gateFill);
+    }
+    var gl = new THREE.Object3D(); gl.position.set(0, 1.5, 0); g.add(gl); lab(data.gateName, gl, 2, { dy: -14 });
+
+    if (!outCurve) {
+      outCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(-7.5, 0, 0), new THREE.Vector3(-4, 0.15, 0.2), new THREE.Vector3(0, 0, 0), new THREE.Vector3(4, -0.1, -0.2), new THREE.Vector3(7.5, 0, 0)]);
+      var ol = new THREE.Line(new THREE.BufferGeometry().setFromPoints(outCurve.getPoints(80)), mat('line', 'gold', 0.35)); g.add(ol);
+      hookCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(7.5, -1.3, 0), new THREE.Vector3(3, -4.1, 0.4), new THREE.Vector3(-3, -4.1, 0.4), new THREE.Vector3(-7.5, -1.3, 0)]);
+      var hl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(hookCurve.getPoints(80)), mat('dash', 'dim', 0.55)); hl.computeLineDistances(); g.add(hl);
+    }
+    var hv = new THREE.Object3D(); hv.position.copy(hookCurve.getPointAt(0.5)); hv.position.y -= 0.1; g.add(hv); lab(data.returnName, hv, 2, { dy: 12 });
+
+    if (!shield) {
+      shield = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.03, 8, 60), mat('mesh', 'gold', 0.85));
+      var sp = hookCurve.getPointAt(0.84), tg = hookCurve.getTangentAt(0.84);
+      shield.position.copy(sp); shield.lookAt(sp.clone().add(tg)); g.add(shield);
+    }
+    var so = new THREE.Object3D(); so.position.copy(shield.position); so.position.y -= 1.1; g.add(so); lab(data.guardName, so, 2, { dy: 8 });
+
+    if (!syncLogBox) {
+      syncLogBox = wire(new THREE.BoxGeometry(1.8, 0.8, 0.7), 'gold', 0.7); syncLogBox.position.set(-7.5, -3.6, 0); g.add(syncLogBox);
+    }
+    var slo = new THREE.Object3D(); slo.position.set(-7.5, -4.3, 0); g.add(slo); lab(data.logName, slo, 2, { dy: 6 });
+
+    if (!pk.a) {
+      pk.a = mkPacket(g, 'hi'); pk.b = mkPacket(g, 'hi'); pk.c = mkPacket(g, 'hi');
+    }
+  }
+
+  function buildRoles(g, data) {
+    data = data || (activeProject ? activeProject.ch3 : { coreName: 'Nova API', resources: RES });
+    if (!core3) {
+      core3 = new THREE.Group(); g.add(core3);
+      core3.add(wire(new THREE.IcosahedronGeometry(1.7, 1), 'gold', 0.85));
+      core3.add(wire(new THREE.IcosahedronGeometry(0.8, 0), 'hi', 0.95));
+    }
+    lab(data.coreName, core3, 3, { dy: -48 });
+    var resList = data.resources || RES || [];
+    resList.forEach(function (r, i) {
+      var a = -Math.PI / 2 + i * Math.PI * 2 / resList.length + 0.3;
+      var x = Math.cos(a) * 7.6, y = Math.sin(a) * 4.3;
+      var gr = new THREE.Group(); gr.position.set(x, y, 0); g.add(gr);
+      var geo = new THREE.OctahedronGeometry(0.85, 0);
+      var ls = new THREE.LineSegments(new THREE.EdgesGeometry(geo), mat('line', 'gold', 0.9)); gr.add(ls);
+      var fill = new THREE.Mesh(geo, mat('mesh', 'gold', 0.08)); gr.add(fill);
+      hit(gr, new THREE.SphereGeometry(1.2, 8, 8), 3, 'res', r.id);
+      var l = lab(r.name, gr, 3, { dy: -46, click: function () { tryRes(r.id); }, over: function () { previewRes(r.id); } });
+      var geoL = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(x, y, 0)]);
+      var sm = mat('dash', 'gold', 0.6); var sl = new THREE.Line(geoL, sm); sl.computeLineDistances(); g.add(sl);
+      resObjs[r.id] = { g: gr, ls: ls, fill: fill, lab: l, pos: new THREE.Vector3(x, y, 0) };
+      spokes[r.id] = sl;
+    });
+    if (!pk.r) pk.r = mkPacket(g, 'hi');
+  }
+
+  /* ── Camera path ───────────────────────────────────── */
+  var CAM = [
+    { p: [0, 1.5, 17], t: [0, 0, 0] },
+    { p: [60, 1, 17], t: [60, 0, 0] },
+    { p: [120, 0.5, 18], t: [120, -0.8, 0] },
+    { p: [180, 1, 18.5], t: [180, 0, 0] }
+  ];
+  var secs = [], tops = [], heights = [], F = 0, Fs = 0, outro = 0, outS = 0;
+  function measure() {
+    secs = $$('.sec');
+    tops = secs.map(function (s) { return s.offsetTop || 0; });
+    heights = secs.map(function (s) { return s.offsetHeight || 0; });
+    var o = $('.outro');
+    if (o) {
+      tops.push(o.offsetTop || 0);
+      heights.push(o.offsetHeight || 0);
+    }
+  }
+  function ease(x) { x = Math.max(0, Math.min(1, isNaN(x) ? 0 : x)); return x * x * (3 - 2 * x); }
+  function stageF(y) {
+    var vh = innerHeight || window.innerHeight || 1;
+    if (vh <= 0 || !tops || tops.length < 4) return 0;
+    var f = 0;
+    for (var k = 1; k < 4; k++) {
+      var topK = tops[k] != null ? tops[k] : 0;
+      var t = ease((y - (topK - vh)) / vh);
+      f = (y >= topK - vh) ? k - 1 + t : f;
+    }
+    return isNaN(f) ? 0 : Math.max(0, Math.min(3, f));
+  }
+  function restY(k) { return k === 0 ? 0 : (tops[k] || 0) + 0.25 * (innerHeight || 800); }
+  function go(k) {
+    try { localStorage.setItem('agy_sim_chapter', k); } catch (e) {}
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'CHAPTER_CHANGE', project: currentProjectKey, chapter: k }, '*');
+    }
+    scrollTo({ top: restY(k), behavior: reduced ? 'auto' : 'smooth' });
+  }
+  $$('[data-go]').forEach(function (b) { b.addEventListener('click', function () { go(+b.getAttribute('data-go')); }); });
+
+  function weight(k) { return Math.max(0, 1 - Math.abs((isNaN(Fs) ? 0 : Fs) - k) * 2.4); }
+
+  function resize() {
+    W = innerWidth || window.innerWidth || 1;
+    H = innerHeight || window.innerHeight || 1;
+    measure();
+    if (!GL || !renderer || !camera) return;
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    camera.fov = W / H < 0.8 ? 74 : 46;
+    if (W < 820) camera.setViewOffset(W, H, 0, H * 0.2, W, H);
+    else camera.setViewOffset(W, H, -W * 0.2, 0, W, H);
+    camera.updateProjectionMatrix();
+  }
+
+  /* ── Packets, tweens, effects ──────────────────────── */
+  var run = 0;
+  function tween(ms, fn, token) {
+    return new Promise(function (res, rej) {
+      var t0 = performance.now(), d = reduced ? Math.min(ms, 90) : ms;
+      (function step() {
+        if (token !== run) { rej('x'); return; }
+        var k = Math.min(1, (performance.now() - t0) / d); fn(k);
+        if (k < 1) requestAnimationFrame(step); else res();
+      })();
+    });
+  }
+  function wait(ms, token) {
+    return new Promise(function (res, rej) { setTimeout(function () { if (token !== run) rej('x'); else res(); }, reduced ? Math.min(ms, 80) : ms); });
+  }
+  function easeIO(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+  function along(p, curve, u0, u1, ms, token) {
+    if (!GL) return wait(ms, token);
+    return tween(ms, function (k) { pkSet(p, curve.getPointAt(u0 + (u1 - u0) * easeIO(k))); }, token);
+  }
+  function wave(parent, position, role) {
+    if (!GL) return;
+    var m = mat('mesh', role, 0.9);
+    var r = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.0, 48), m); r.position.copy(position); parent.add(r);
+    applyMat(m);
+    var t0 = performance.now(), d = reduced ? 150 : 900;
+    (function s() { var k = (performance.now() - t0) / d; if (k >= 1) { parent.remove(r); r.geometry.dispose(); var i = reg.indexOf(m); if (i > -1) reg.splice(i, 1); return; } r.scale.setScalar(1 + k * 3); m.opacity = (1 - k) * 0.9; requestAnimationFrame(s); })();
+  }
+  function bump(obj, token) {
+    if (!GL) return;
+    tween(360, function (k) { obj.scale.setScalar(1 + 0.22 * Math.sin(Math.PI * k)); }, token).catch(function () { obj.scale.setScalar(1); });
+  }
+  function tint(role, op, list) { list.forEach(function (m) { paint(m, role, op); }); }
+
+  /* ── Dynamic Multi-Project Simulation Engine ────────────── */
+  var currentProjectKey = 'novagts';
+
+  /* ── Chapter 1: data model ─────────────────────────── */
+  var cap1 = $('#er-cap'), pills1 = $('#er-pills');
+  var selId = null;
+
+  function idle1() {
+    if (!cap1) return;
+    cap1.innerHTML = '<b>Pick an entity</b>Lines are the references between collections. Dashed boxes are referenced or standalone.';
+  }
+
+  function selectNode(id) {
+    selId = id;
+    var nd = NODES.filter(function (x) { return x.id === id; })[0];
+    if (!nd) return;
+    var rel = EDGES.filter(function (e) { return e.a === id || e.b === id; }).map(function (e) { return e.a + ' ' + (e.t || '→') + ' ' + e.b; });
+    if (cap1) {
+      cap1.innerHTML = '<b>' + nd.id + '</b>' + (nd.purpose || '') + (nd.fields ? ' <code>' + nd.fields + '</code>' : '') + (rel.length ? '<br><code>' + rel.join(' · ') + '</code>' : '');
+    }
+    if (pills1) {
+      $$('button', pills1).forEach(function (b) { b.setAttribute('aria-pressed', b.textContent === id ? 'true' : 'false'); });
+    }
+    paintData();
+  }
+
+  function paintData() {
+    if (!GL) return;
+    var near = {};
+    EDGES.forEach(function (e) { if (e.a === selId) near[e.b] = 1; if (e.b === selId) near[e.a] = 1; });
+    Object.keys(nodeObjs).forEach(function (id) {
+      var o = nodeObjs[id];
+      if (!o || !o.ls || !o.fill) return;
+      var on = id === selId, nb = near[id];
+      paint(o.ls.material, on ? 'hi' : 'gold', !selId ? 0.8 : (on ? 1 : (nb ? 0.9 : 0.3)));
+      paint(o.fill.material, on ? 'hi' : 'gold', on ? 0.18 : 0.07);
+      if (o.lab && o.lab.el) o.lab.el.classList.toggle('on', on);
+    });
+    edgeObjs.forEach(function (eo) {
+      if (!eo || !eo.line) return;
+      var on = eo.e.a === selId || eo.e.b === selId;
+      paint(eo.line.material, on ? 'hi' : 'gold', !selId ? 0.4 : (on ? 1 : 0.15));
+      eo.sp = on ? 0.45 : 0.14;
+    });
+  }
+
+  /* ── Chapter 2: workflows ──────────────────────────── */
+  var badge = $('#badge'), logEl = $('#log'), stateEls = $$('#states li');
+  var actBtns = $$('[data-act]'), t0log = 0;
+
+  function setState(s) {
+    if (badge) {
+      badge.setAttribute('data-s', s);
+      badge.textContent = s.replace(/_/g, ' ');
+    }
+    stateEls.forEach(function (li) {
+      li.classList.toggle('on', li.getAttribute('data-s') === s);
+    });
+  }
+
+  function say(text, tone) {
+    if (!logEl) return;
+    var li = document.createElement('li');
+    if (tone) li.className = tone;
+    li.innerHTML = '<b>+' + ((performance.now() - t0log) / 1000).toFixed(1) + 's</b>' + text;
+    logEl.appendChild(li);
+    while (logEl.children.length > 5) logEl.removeChild(logEl.firstChild);
+  }
+
+  function busy(v) {
+    actBtns.forEach(function (b) {
+      if (b.getAttribute('data-act') !== 'reset') b.disabled = v;
+    });
+  }
+
+  function clearFlow() {
+    if (!GL) return;
+    ['a', 'b', 'c'].forEach(function (k) { if (pk[k]) pkHide(pk[k]); });
+    if (gate && gate.material) { paint(gate.material, 'gold', 0.9); gate.rotation.x = 0; }
+    if (gateFill && gateFill.material) paint(gateFill.material, 'gold', 0);
+    if (shield && shield.material) paint(shield.material, 'gold', 0.85);
+    if (nova) { nova.scale.setScalar(1); if (nova.children[0]) paint(nova.children[0].material, 'gold', 0.8); }
+    if (zoho) { zoho.scale.setScalar(1); if (zoho.children[0]) paint(zoho.children[0].material, 'gold', 0.8); }
+  }
+
+  function glow(obj, role, token) {
+    if (!GL || !obj || !obj.children[0]) return;
+    paint(obj.children[0].material, role, 1);
+    bump(obj, token);
+    setTimeout(function () {
+      if (obj.children[0] && obj.children[0].material) paint(obj.children[0].material, 'gold', 0.8);
+    }, 900);
+  }
+
+  var linkCut = false;
+
+  async function actionRun(name) {
+    var token = ++run;
+    busy(true); t0log = performance.now();
+    if (logEl) logEl.innerHTML = '';
+    clearFlow();
+    try {
+      if (name === 'reset') {
+        var activeP = window.PROJECTS_DATA && window.PROJECTS_DATA[currentProjectKey];
+        var s0 = (activeP && activeP.ch2 && activeP.ch2.states && activeP.ch2.states[0] && activeP.ch2.states[0].id) || 'not_synced';
+        setState(s0); linkCut = false;
+        say((activeP && activeP.ch2 && activeP.ch2.initialPrompt) || 'Ready. Press an action above to run simulation.');
+        busy(false);
+        return;
+      }
+
+      var customScripts = window.PROJECT_FLOW_SCRIPTS && window.PROJECT_FLOW_SCRIPTS[currentProjectKey];
+      if (customScripts && typeof customScripts[name] === 'function') {
+        var ctx = {
+          GL: GL,
+          setState: setState,
+          say: say,
+          busy: busy,
+          wait: function (ms, tok) { return wait(ms, tok || token); },
+          tween: function (ms, fn, tok) { return tween(ms, fn, tok || token); },
+          along: function (p, curve, u0, u1, ms, tok) { return along(p, curve, u0, u1, ms, tok || token); },
+          wave: function (g, pos, role) { return wave(g, pos, role); },
+          glow: function (obj, role, tok) { return glow(obj, role, tok || token); },
+          bump: function (obj, tok) { return bump(obj, tok || token); },
+          paint: paint,
+          pkRole: pkRole,
+          pkShow: pkShow,
+          pkHide: pkHide,
+          origin: nova,
+          dest: zoho,
+          gate: gate,
+          gateFill: gateFill,
+          shield: shield,
+          syncLogBox: syncLogBox,
+          outCurve: outCurve,
+          hookCurve: hookCurve,
+          pk: pk,
+          groups: groups,
+          token: token
+        };
+        await customScripts[name](ctx);
+      } else if (FLOWS[name]) {
+        await FLOWS[name](token);
+      } else if (FLOWS.ok) {
+        await FLOWS.ok(token);
+      }
+    } catch (e) {
+      if (e !== 'x') { console.error('Simulation flow error:', e); }
+      return;
+    }
+    if (token === run) busy(false);
+  }
+
+  var FLOWS = {
+    ok: async function (t) {
+      setState('queued'); say('Queued. The outbound task waits for an available worker.');
+      if (GL) { pkShow(pk.a, nova.position.clone()); await along(pk.a, outCurve, 0, 0.27, 900, t); } else await wait(900, t);
+      setState('syncing'); say('Worker acquires distributed lock on SKU, checking remote catalog to avoid collisions.');
+      if (GL) { paint(gate.material, 'hi', 1); paint(gateFill.material, 'hi', 0.12); wave(groups[2], outCurve.getPointAt(0.5), 'hi'); await along(pk.a, outCurve, 0.27, 0.52, 800, t); }
+      else await wait(1000, t);
+      if (GL) { wave(groups[2], zoho.position, 'warn'); await along(pk.a, outCurve, 0.52, 0.9, 900, t); } else await wait(900, t);
+      if (GL) { glow(zoho, 'ok', t); pkRole(pk.a, 'ok'); }
+      setState('synced'); say('Remote inventory accepted the item. Sync timestamp and remote item_id saved atomically.', 'ok');
+      if (GL) { await along(pk.a, outCurve, 0.9, 0.05, 900, t); pkHide(pk.a); glow(nova, 'ok', t); paint(gate.material, 'gold', 0.9); paint(gateFill.material, 'gold', 0); }
+    },
+    err: async function (t) {
+      setState('queued'); say('Queued.');
+      if (GL) { pkShow(pk.a, nova.position.clone()); await along(pk.a, outCurve, 0, 0.27, 800, t); } else await wait(800, t);
+      setState('syncing'); say('Lock acquired, SKU checked, payload transmitted.');
+      if (GL) { paint(gate.material, 'hi', 1); await along(pk.a, outCurve, 0.27, 0.9, 1300, t); pkRole(pk.a, 'bad'); wave(groups[2], zoho.position, 'bad'); } else await wait(1300, t);
+      setState('failed'); say('Remote API returned 500 error. Reason logged to sync audit trail.', 'bad');
+      if (GL) { await along(pk.a, outCurve, 0.9, 0.0, 1000, t); bump(syncLogBox, t); paint(syncLogBox.material, 'bad', 1); setTimeout(function () { paint(syncLogBox.material, 'gold', 0.7); }, 1200); pkHide(pk.a); paint(gate.material, 'gold', 0.9); }
+    },
+    gone: async function (t) {
+      setState('queued'); say('Queued. Entity holds historical foreign key.');
+      if (GL) { pkShow(pk.a, nova.position.clone()); await along(pk.a, outCurve, 0, 0.27, 800, t); } else await wait(800, t);
+      setState('syncing'); say('Update dispatched to remote target.');
+      if (GL) { await along(pk.a, outCurve, 0.27, 0.9, 1300, t); pkRole(pk.a, 'bad'); wave(groups[2], zoho.position, 'bad'); } else await wait(1300, t);
+      say('Remote API responds 404 Not Found. Item was removed remotely.', 'bad');
+      await wait(900, t);
+      linkCut = true; setState('not_synced');
+      say('Stale reference cleared and auto-export halted to prevent recreation loops.');
+      if (GL) { await along(pk.a, outCurve, 0.9, 0.0, 900, t); pkHide(pk.a); }
+    },
+    race: async function (t) {
+      setState('queued'); say('Two concurrent workers ingest identical item.');
+      if (GL) { pkShow(pk.a, nova.position.clone()); pkShow(pk.b, nova.position.clone()); pkRole(pk.b, 'warn'); }
+      if (GL) { await Promise.all([along(pk.a, outCurve, 0, 0.5, 1100, t), (async function () { await wait(250, t); await along(pk.b, outCurve, 0, 0.42, 1100, t); })()]); } else await wait(1400, t);
+      setState('syncing'); say('Worker A claims atomic MongoDB mutex lock.');
+      if (GL) { paint(gate.material, 'hi', 1); paint(gateFill.material, 'hi', 0.15); await wait(300, t); paint(gate.material, 'bad', 1); wave(groups[2], outCurve.getPointAt(0.45), 'bad'); bump(gate, t); }
+      say('Worker B hits active mutex lease: aborted without duplicate creation.', 'bad');
+      if (GL) { await along(pk.b, outCurve, 0.42, 0.15, 700, t); pkHide(pk.b); paint(gate.material, 'hi', 1); await along(pk.a, outCurve, 0.5, 0.9, 900, t); pkRole(pk.a, 'ok'); glow(zoho, 'ok', t); } else await wait(1600, t);
+      setState('synced'); say('Single consistent remote record created.', 'ok');
+      if (GL) { await along(pk.a, outCurve, 0.9, 0.05, 800, t); pkHide(pk.a); paint(gate.material, 'gold', 0.9); paint(gateFill.material, 'gold', 0); }
+    },
+    hook: async function (t) {
+      say('Inbound webhook packet received.');
+      if (GL) { pkShow(pk.a, hookCurve.getPointAt(0)); pkShow(pk.b, hookCurve.getPointAt(0)); pk.b.g.scale.setScalar(0.55); pkRole(pk.b, 'ok'); }
+      var ack = GL ? along(pk.b, hookCurve, 0, 1, 450, t) : wait(450, t);
+      await ack;
+      say('HTTP 200 Fast ACK returned immediately; payload queued asynchronously.', 'ok');
+      if (GL) { pkHide(pk.b); await along(pk.a, hookCurve, 0, 0.8, 1100, t); paint(shield.material, 'ok', 1); wave(groups[2], hookCurve.getPointAt(0.84), 'ok'); await along(pk.a, hookCurve, 0.8, 1, 700, t); pkHide(pk.a); bump(nova, t); } else await wait(1800, t);
+      say('Local database updated with validated inventory delta.', 'ok');
+      await wait(300, t);
+      if (GL) paint(shield.material, 'gold', 0.85);
+    },
+    echo: async function (t) {
+      say('Inbound event matches recently written local transaction signature.');
+      if (GL) { pkShow(pk.a, hookCurve.getPointAt(0), 'warn'); await along(pk.a, hookCurve, 0, 0.84, 1500, t); paint(shield.material, 'hi', 1); wave(groups[2], hookCurve.getPointAt(0.84), 'hi'); } else await wait(1500, t);
+      say('Echo guard identifies self-originated change: dropped without echo-loop.', 'ok');
+      if (GL) { await tween(500, function (k) { pk.a.g.scale.setScalar(1 - k); }, t); pkHide(pk.a); await wait(300, t); paint(shield.material, 'gold', 0.85); } else await wait(500, t);
+    },
+    clash: async function (t) {
+      say('Inbound SKU update conflicts with existing unique index.');
+      if (GL) { pkShow(pk.a, hookCurve.getPointAt(0), 'warn'); await along(pk.a, hookCurve, 0, 0.84, 1500, t); pkRole(pk.a, 'bad'); paint(shield.material, 'bad', 1); wave(groups[2], hookCurve.getPointAt(0.84), 'bad'); } else await wait(1500, t);
+      setState('conflict'); say('SKU collision guard blocks overwrite: flagged for admin resolution.', 'bad');
+      if (GL) { await along(pk.a, hookCurve, 0.84, 0.3, 900, t); pkHide(pk.a); paint(shield.material, 'gold', 0.85); } else await wait(900, t);
+    },
+    night: async function (t) {
+      say('02:00 UTC Scheduled Reconciliation Job begins.');
+      var names = ['vendors', 'customers', 'products', 'BOMs'];
+      for (var i = 0; i < names.length; i++) {
+        if (GL) { pkShow(pk.a, nova.position.clone(), 'warn'); wave(groups[2], nova.position, 'warn'); await along(pk.a, outCurve, 0, 1, 750, t); wave(groups[2], zoho.position, 'warn'); pkHide(pk.a); }
+        else await wait(750, t);
+        say('Reconciled ' + names[i] + ' collection.');
+      }
+      say('All entities verified across stores. Any failed syncs re-queued.', 'ok');
+      if (GL) { glow(nova, 'ok', t); glow(zoho, 'ok', t); }
+    }
+  };
+
+  /* ── Chapter 3: roles ──────────────────────────────── */
+  var roleIdx = 0, seg = $('#seg'), resPills = $('#res-pills'), roleCap = $('#role-cap');
+
+  function allowed(id) {
+    if (!ROLES[roleIdx] || !ROLES[roleIdx].m) return false;
+    return !!ROLES[roleIdx].m[id];
+  }
+
+  function pickRole(i, focus) {
+    if (!ROLES || ROLES.length === 0) return;
+    roleIdx = Math.max(0, Math.min(ROLES.length - 1, i));
+    if (seg) {
+      $$('button', seg).forEach(function (b, j) {
+        b.setAttribute('aria-checked', j === roleIdx ? 'true' : 'false');
+        b.tabIndex = j === roleIdx ? 0 : -1;
+      });
+    }
+    RES.forEach(function (r) {
+      var ok = allowed(r.id), pill = $('#pill-' + r.id);
+      if (pill) {
+        pill.classList.toggle('no', !ok);
+        pill.textContent = r.name + ((ASSUMED[ROLES[roleIdx].k] || []).indexOf(r.id) > -1 ? ' *' : '');
+        pill.setAttribute('aria-pressed', 'false');
+        pill.setAttribute('aria-label', r.name + (ok ? ', allowed' : ', denied'));
+      }
+      if (GL && resObjs[r.id]) {
+        var o = resObjs[r.id];
+        if (o.ls && o.ls.material) paint(o.ls.material, ok ? 'hi' : 'bad', ok ? 1 : 0.35);
+        if (o.fill && o.fill.material) paint(o.fill.material, ok ? 'hi' : 'bad', ok ? 0.2 : 0.05);
+        if (spokes[r.id] && spokes[r.id].material) paint(spokes[r.id].material, ok ? 'hi' : 'bad', ok ? 0.85 : 0.25);
+        if (o.lab && o.lab.el) o.lab.el.classList.toggle('bad', !ok);
+      }
+    });
+    if (roleCap) {
+      roleCap.innerHTML = '<b>' + ROLES[roleIdx].k + '</b>Click a door in the scene, or a button above, to send a request as this role.';
+    }
+    if (focus && $('#role-' + roleIdx)) $('#role-' + roleIdx).focus();
+  }
+
+  function previewRes(id) {
+    if (!roleCap || !ROLES[roleIdx]) return;
+    var ok = allowed(id), r = RES.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    roleCap.innerHTML = '<b>' + ROLES[roleIdx].k + ' · ' + r.name + '</b>' + (ok ? '<span style="color:var(--hi)">200 OK</span> Allowed by matrix.' : '<span style="color:var(--bad)">403 Forbidden</span> Blocked at API gateway.');
+  }
+
+  async function tryRes(id) {
+    var ok = allowed(id), r = RES.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    var token = ++run;
+    var pill = $('#pill-' + id);
+    if (pill) pill.setAttribute('aria-pressed', 'true');
+    previewRes(id);
+    if (GL && pk.r && resObjs[id]) {
+      var dest = resObjs[id].pos;
+      pkShow(pk.r, new THREE.Vector3(0, 0, 0), ok ? 'hi' : 'bad');
+      var geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), dest]);
+      var curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), dest]);
+      try {
+        await along(pk.r, curve, 0, 1, ok ? 550 : 380, token);
+        if (ok) {
+          wave(groups[3], dest, 'ok');
+          bump(resObjs[id].g, token);
+        } else {
+          wave(groups[3], dest, 'bad');
+          await tween(220, function (k) { pk.r.g.scale.setScalar(1 - k); }, token);
+        }
+        pkHide(pk.r);
+      } catch (e) {}
+    }
+    setTimeout(function () { if (pill) pill.setAttribute('aria-pressed', 'false'); }, 400);
+  }
+
+  /* ── Dynamic Rebuilders for All 7 Platforms ──────────────── */
+  function rebuildData(ch1Data) {
+    ch1Data = ch1Data || (window.PROJECTS_DATA[currentProjectKey] && window.PROJECTS_DATA[currentProjectKey].ch1);
+    if (!ch1Data) return;
+
+    var eye1 = $('#ch1-eyebrow'), h1 = $('#h-1'), lede1 = $('#ch1-lede');
+    if (eye1) eye1.innerHTML = ch1Data.eyebrow || 'Topic · Data model';
+    if (h1) h1.innerHTML = ch1Data.title || '';
+    if (lede1) lede1.innerHTML = ch1Data.lede || '';
+
+    NODES = ch1Data.nodes || [];
+    EDGES = ch1Data.edges || [];
+    selId = null;
+
+    if (groups[1]) {
+      while (groups[1].children.length > 0) {
+        groups[1].remove(groups[1].children[0]);
+      }
+    }
+
+    LABS = LABS.filter(function (l) {
+      if (l.k === 1) { l.el.remove(); return false; }
+      return true;
+    });
+    HITS = HITS.filter(function (h) { return h.userData.k !== 1; });
+    nodeObjs = {};
+    edgeObjs = [];
+
+    if (pills1) {
+      pills1.innerHTML = '';
+      NODES.forEach(function (n) {
+        var li = document.createElement('li'), b = document.createElement('button');
+        b.type = 'button'; b.className = 'pill'; b.textContent = n.id; b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', function () { selectNode(n.id); });
+        li.appendChild(b); pills1.appendChild(li);
+      });
+    }
+
+    if (GL && groups[1]) {
+      buildData(groups[1], ch1Data);
+      applyTheme();
+    }
+    idle1();
+  }
+
+  function rebuildFlow(ch2Data) {
+    ch2Data = ch2Data || (window.PROJECTS_DATA[currentProjectKey] && window.PROJECTS_DATA[currentProjectKey].ch2);
+    if (!ch2Data) return;
+
+    var eye2 = $('#ch2-eyebrow'), h2 = $('#h-2'), lede2 = $('#ch2-lede'), skuVal = $('#sku-val');
+    if (eye2) eye2.innerHTML = ch2Data.eyebrow || 'Topic · Workflows';
+    if (h2) h2.innerHTML = ch2Data.title || '';
+    if (lede2) lede2.innerHTML = ch2Data.lede || '';
+    if (skuVal && ch2Data.skuLabel) skuVal.textContent = ch2Data.skuLabel;
+
+    LABS = LABS.filter(function (l) {
+      if (l.k === 2) { l.el.remove(); return false; }
+      return true;
+    });
+
+    if (GL) {
+      if (nova) lab(ch2Data.originName, nova, 2, { dy: -62 });
+      if (zoho) lab(ch2Data.destName, zoho, 2, { dy: -62 });
+      if (groups[2]) {
+        var ql = new THREE.Object3D(); ql.position.set(-3.85, 0.6, 0); groups[2].add(ql); lab('Queue', ql, 2, { dy: -14 });
+        var gl = new THREE.Object3D(); gl.position.set(0, 1.5, 0); groups[2].add(gl); lab(ch2Data.gateName, gl, 2, { dy: -14 });
+        if (hookCurve) {
+          var hv = new THREE.Object3D(); hv.position.copy(hookCurve.getPointAt(0.5)); hv.position.y -= 0.1; groups[2].add(hv); lab(ch2Data.returnName, hv, 2, { dy: 12 });
+        }
+        if (shield) {
+          var so = new THREE.Object3D(); so.position.copy(shield.position); so.position.y -= 1.1; groups[2].add(so); lab(ch2Data.guardName, so, 2, { dy: 8 });
+        }
+        var slo = new THREE.Object3D(); slo.position.set(-7.5, -4.3, 0); groups[2].add(slo); lab(ch2Data.logName, slo, 2, { dy: 6 });
+      }
+    }
+
+    var statesWrap = $('#states');
+    if (statesWrap && ch2Data.states) {
+      statesWrap.innerHTML = ch2Data.states.map(function (s) {
+        return '<li data-s="' + s.id + '"><i></i>' + s.label + '</li>';
+      }).join('');
+      stateEls = $$('#states li');
+    }
+
+    var actWrap = $('#flow-actions-container');
+    if (actWrap && ch2Data.actionGroups) {
+      actWrap.innerHTML = ch2Data.actionGroups.map(function (grp) {
+        return '<div class="group"><h4>' + grp.title + '</h4><div class="actions">' +
+          grp.buttons.map(function (btn) {
+            return '<button class="' + (btn.cls || 'btn') + '" type="button" data-act="' + btn.id + '">' + btn.label + '</button>';
+          }).join('') + '</div></div>';
+      }).join('');
+      actBtns = $$('[data-act]');
+      actBtns.forEach(function (b) {
+        b.addEventListener('click', function () { actionRun(b.getAttribute('data-act')); });
+      });
+    }
+
+    clearFlow();
+    var firstState = (ch2Data.states && ch2Data.states[0] && ch2Data.states[0].id) || 'not_synced';
+    setState(firstState);
+    if (logEl) logEl.innerHTML = '';
+    say(ch2Data.initialPrompt || 'Ready to simulate.');
+  }
+
+  function rebuildRoles(ch3Data) {
+    ch3Data = ch3Data || (window.PROJECTS_DATA[currentProjectKey] && window.PROJECTS_DATA[currentProjectKey].ch3);
+    if (!ch3Data) return;
+
+    var eye3 = $('#ch3-eyebrow'), h3 = $('#h-3'), lede3 = $('#ch3-lede');
+    if (eye3) eye3.innerHTML = ch3Data.eyebrow || 'Topic · Roles and access';
+    if (h3) h3.innerHTML = ch3Data.title || '';
+    if (lede3) lede3.innerHTML = ch3Data.lede || '';
+
+    RES = ch3Data.resources || [];
+    ROLES = ch3Data.roles || [];
+    ASSUMED = ch3Data.assumed || {};
+    roleIdx = 0;
+
+    LABS = LABS.filter(function (l) {
+      if (l.k === 3) { l.el.remove(); return false; }
+      return true;
+    });
+    HITS = HITS.filter(function (h) { return h.userData.k !== 3; });
+    Object.keys(resObjs).forEach(function (id) {
+      if (resObjs[id] && resObjs[id].g && groups[3]) groups[3].remove(resObjs[id].g);
+    });
+    Object.keys(spokes).forEach(function (id) {
+      if (spokes[id] && groups[3]) groups[3].remove(spokes[id]);
+    });
+    resObjs = {};
+    spokes = {};
+
+    if (GL && core3) {
+      lab(ch3Data.coreName, core3, 3, { dy: -48 });
+    }
+
+    if (GL && groups[3]) {
+      RES.forEach(function (r, i) {
+        var a = -Math.PI / 2 + i * Math.PI * 2 / RES.length + 0.3;
+        var x = Math.cos(a) * 7.6, y = Math.sin(a) * 4.3;
+        var gr = new THREE.Group(); gr.position.set(x, y, 0); groups[3].add(gr);
+        var geo = new THREE.OctahedronGeometry(0.85, 0);
+        var ls = new THREE.LineSegments(new THREE.EdgesGeometry(geo), mat('line', 'gold', 0.9)); gr.add(ls);
+        var fill = new THREE.Mesh(geo, mat('mesh', 'gold', 0.08)); gr.add(fill);
+        hit(gr, new THREE.SphereGeometry(1.2, 8, 8), 3, 'res', r.id);
+        var l = lab(r.name, gr, 3, { dy: -46, click: function () { tryRes(r.id); }, over: function () { previewRes(r.id); } });
+        var geoL = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(x, y, 0)]);
+        var sm = mat('dash', 'gold', 0.6); var sl = new THREE.Line(geoL, sm); sl.computeLineDistances(); groups[3].add(sl);
+        resObjs[r.id] = { g: gr, ls: ls, fill: fill, lab: l, pos: new THREE.Vector3(x, y, 0) };
+        spokes[r.id] = sl;
+      });
+      applyTheme();
+    }
+
+    if (seg) {
+      seg.innerHTML = '';
+      ROLES.forEach(function (r, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('role', 'radio'); b.id = 'role-' + i; b.textContent = r.k;
+        b.addEventListener('click', function () { pickRole(i); });
+        b.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pickRole((i + 1) % ROLES.length, true); }
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); pickRole((i + ROLES.length - 1) % ROLES.length, true); }
+        });
+        seg.appendChild(b);
+      });
+    }
+
+    if (resPills) {
+      resPills.innerHTML = '';
+      RES.forEach(function (r) {
+        var li = document.createElement('li'), b = document.createElement('button');
+        b.type = 'button'; b.className = 'pill'; b.id = 'pill-' + r.id; b.textContent = r.name; b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', function () { tryRes(r.id); });
+        li.appendChild(b); resPills.appendChild(li);
+      });
+    }
+
+    pickRole(0);
+  }
+
+  function rebuildOutro(currentKey) {
+    var nextUl = $('#outro-next');
+    if (!nextUl || !window.PROJECTS_DATA) return;
+    var allKeys = Object.keys(window.PROJECTS_DATA);
+    var otherKeys = allKeys.filter(function (k) { return k !== currentKey; });
+    nextUl.innerHTML = otherKeys.map(function (k) {
+      var p = window.PROJECTS_DATA[k];
+      return '<li><button type="button" class="sim-switch-btn" data-sim="' + k + '"><b>' + p.name + ' →</b><span>' + (p.eyebrow || '') + '</span></button></li>';
+    }).join('');
+  }
+
+  window.switchProject = function(key, targetView) { return switchProject(key, targetView); };
+  window.getSimulationState = function() {
+    return {
+      currentProjectKey: currentProjectKey,
+      GL: GL,
+      nodesCount: NODES ? NODES.length : 0,
+      resCount: RES ? RES.length : 0,
+      rolesCount: ROLES ? ROLES.length : 0,
+      labsTotal: LABS ? LABS.length : 0,
+      groupsCount: groups ? groups.length : 0,
+      h0Title: document.getElementById('h-intro') ? document.getElementById('h-intro').textContent : '',
+      ch1Title: document.getElementById('h-1') ? document.getElementById('h-1').textContent : '',
+      ch2Title: document.getElementById('h-2') ? document.getElementById('h-2').textContent : '',
+      ch3Title: document.getElementById('h-3') ? document.getElementById('h-3').textContent : ''
+    };
+  };
+  function switchProject(key, targetView) {
+    if (!window.PROJECTS_DATA || !window.PROJECTS_DATA[key]) {
+      console.warn('Unknown project key:', key);
+      key = 'novagts';
+    }
+    currentProjectKey = key;
+    try {
+      localStorage.setItem('agy_sim_project', key);
+      if (history.replaceState) history.replaceState(null, '', '#' + key);
+    } catch (e) {}
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'PROJECT_CHANGE', project: key, chapter: targetView }, '*');
+    }
+    var p = window.PROJECTS_DATA[key];
+
+    var curTitleEl = $('#proj-cur-title');
+    if (curTitleEl) {
+      curTitleEl.textContent = p.shortName || (p.name || key);
+    }
+    $$('#proj-dropdown button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-pick-sim') === key);
+    });
+
+    var eye0 = $('#intro-eyebrow'), h0 = $('#h-intro'), lede0 = $('#intro-lede'), chips0 = $('#intro-chips');
+    if (eye0) eye0.innerHTML = p.eyebrow || 'Interactive 3D Systems Simulation';
+    if (h0) h0.innerHTML = p.title || '';
+    if (lede0) lede0.innerHTML = p.summary || p.desc || '';
+    if (chips0 && p.chips) {
+      chips0.innerHTML = p.chips.map(function (c, i) {
+        return '<li class="chip' + (i === 1 ? ' sim' : '') + '"><i></i>' + c + '</li>';
+      }).join('');
+    }
+
+    rebuildData(p.ch1);
+    rebuildFlow(p.ch2);
+    rebuildRoles(p.ch3);
+    rebuildOutro(key);
+
+    measure();
+    resize();
+
+    if (typeof targetView === 'number') {
+      go(targetView);
+    }
+  }
+
+  /* ── Interaction & Raycasting ──────────────────────── */
+  var ray = GL ? new THREE.Raycaster() : null, mouse = { x: 0, y: 0 }, ptr = { x: 0, y: 0 };
+
+  function pick(cx, cy) {
+    if (!GL || !ray || !camera) return null;
+    mouse.x = (cx / W) * 2 - 1;
+    mouse.y = -(cy / H) * 2 + 1;
+    ray.setFromCamera(mouse, camera);
+    var list = HITS.filter(function (h) { return weight(h.userData.k) > 0.55; });
+    var r = ray.intersectObjects(list, false);
+    return r.length ? r[0].object.userData : null;
+  }
+
+  addEventListener('pointermove', function (e) {
+    ptr.x = (e.clientX / W) * 2 - 1;
+    ptr.y = (e.clientY / H) * 2 - 1;
+    if (!GL || (e.target !== canvas && e.target !== document.body && e.target.id !== 'main' && !e.target.classList.contains('stick') && !e.target.classList.contains('sec'))) {
+      if (canvas) canvas.style.cursor = '';
+      document.body.style.cursor = '';
+      return;
+    }
+    var h = pick(e.clientX, e.clientY);
+    var cursorStyle = h ? 'pointer' : '';
+    if (canvas) canvas.style.cursor = cursorStyle;
+    document.body.style.cursor = cursorStyle;
+    if (h && h.kind === 'node' && h.id !== selId) selectNode(h.id);
+    if (h && h.kind === 'res') previewRes(h.id);
+  }, { passive: true });
+
+  /* ── 3D Canvas Click Handler ───────────────────────── */
+  addEventListener('click', function (e) {
+    if (!GL) return;
+    var t = e.target;
+    if (t !== canvas && t.id !== 'main' && t !== document.body && !t.classList.contains('stick') && !t.classList.contains('sec')) return;
+    var h = pick(e.clientX, e.clientY);
+    if (!h) return;
+    if (h.kind === 'jump') go(h.id);
+    else if (h.kind === 'node') selectNode(h.id);
+    else if (h.kind === 'res') tryRes(h.id);
+  });
+
+  /* ── Back to Universe, Projects Modal & Technical Specifications ── */
+  var btnBack = $('#btn-back');
+  if (btnBack) {
+    btnBack.addEventListener('click', function () {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'CLOSE_INSIDE_NOVA' }, '*');
+      }
+    });
+  }
+
+  var projModal = $('#projects-modal');
+  var btnProjects = $('#tab-projects');
+  var closeProjects = $('#close-projects');
+  var enterNova = $('#enter-nova');
+  var specModal = $('#spec-modal');
+  var specClose = $('#spec-close');
+  var specTitle = $('#spec-title');
+  var specEyebrow = $('#spec-eyebrow');
+  var specContent = $('#spec-content');
+
+  function openProjectsModal() {
+    if (!projModal) return;
+    projModal.classList.add('open');
+    projModal.setAttribute('aria-hidden', 'false');
+    if (btnProjects) btnProjects.classList.add('on');
+  }
+
+  function closeProjectsModal() {
+    if (!projModal) return;
+    projModal.classList.remove('open');
+    projModal.setAttribute('aria-hidden', 'true');
+    if (btnProjects) btnProjects.classList.remove('on');
+  }
+
+  if (btnProjects) btnProjects.addEventListener('click', openProjectsModal);
+  if (closeProjects) closeProjects.addEventListener('click', closeProjectsModal);
+  if (enterNova) {
+    enterNova.addEventListener('click', function () {
+      closeProjectsModal();
+      go(0);
+    });
+  }
+
+  // Filter chips in Projects Directory
+  $$('.filter-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      $$('.filter-chip').forEach(function (c) { c.classList.remove('active'); });
+      chip.classList.add('active');
+      var filter = chip.getAttribute('data-filter');
+      $$('.p-card').forEach(function (card) {
+        var cat = card.getAttribute('data-cat');
+        if (filter === 'all' || cat === filter) {
+          card.style.display = '';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    });
+  });
+
+  // HUD System Selector Dropdown
+  var projWrap = $('#proj-select-wrap');
+  var projSelectBtn = $('#proj-select-btn');
+  var projDropdown = $('#proj-dropdown');
+  if (projSelectBtn && projDropdown) {
+    function setDropdownOpen(open) {
+      if (projWrap) projWrap.classList.toggle('open', open);
+      projDropdown.classList.toggle('open', open);
+      projDropdown.hidden = !open;
+      projSelectBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    projSelectBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var willOpen = projDropdown.hidden;
+      setDropdownOpen(willOpen);
+    });
+    document.addEventListener('click', function (e) {
+      if (!projSelectBtn.contains(e.target) && !projDropdown.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    });
+    $$('#proj-dropdown button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var key = b.getAttribute('data-pick-sim');
+        setDropdownOpen(false);
+        if (key) {
+          closeProjectsModal();
+          closeSpecModal();
+          switchProject(key, 0);
+        }
+      });
+    });
+  }
+
+  // Global delegation for all simulation launch / switch buttons
+  document.addEventListener('click', function (e) {
+    var simBtn = e.target.closest && (e.target.closest('.sim-switch-btn') || e.target.closest('[data-sim]'));
+    if (simBtn) {
+      var simId = simBtn.getAttribute('data-sim');
+      if (simId) {
+        closeProjectsModal();
+        closeSpecModal();
+        switchProject(simId, 0);
+      }
+    }
+  });
+
+  // Authoritative Technical Specifications Dictionary
+  var SPECS_DATA = {
+    novagts: {
+      eyebrow: 'B2B Trade & Sourcing Platform · Flagship Simulation',
+      title: 'Nova Global Trade Solutions',
+      summary: 'Global B2B sourcing platform connecting international buyers, suppliers, and enterprise administrators with bidirectional Zoho Inventory synchronization.',
+      stack: ['React 18', 'Vite 6', 'Node.js', 'Express', 'MongoDB', 'Mongoose', 'Zoho Inventory API', 'Docker', 'Vercel'],
+      entities: [
+        {
+          name: 'ProductMaster',
+          purpose: 'Authoritative catalog holding product specifications, supplier links, and Zoho integration state',
+          fields: [
+            { name: 'product_code', type: 'String (Unique SKU)', note: 'Uppercase trimmed unique SKU identifier' },
+            { name: 'product_name', type: 'String', note: 'Trimmed product display name' },
+            { name: 'category', type: 'ObjectId', note: 'Ref: CategoryMaster' },
+            { name: 'supplier_id', type: 'ObjectId', note: 'Ref: SupplierMaster' },
+            { name: 'company_id', type: 'ObjectId', note: 'Ref: Company' },
+            { name: 'status', type: 'Number', note: '1 = active, 0 = inactive, default: 1' },
+            { name: 'zoho_vendor_id', type: 'String', note: 'Zoho contact ID for linked supplier' },
+            { name: 'integrations.zoho.inventory_id', type: 'String', note: 'External Zoho item_id' },
+            { name: 'integrations.zoho.sync_status', type: 'Enum', note: "['not_synced', 'queued', 'syncing', 'synced', 'failed', 'conflict']" },
+            { name: 'integrations.zoho.auto_export', type: 'Boolean', note: 'Gates bulk/nightly outbound export, default: true' },
+            { name: 'integrations.zoho.last_sync', type: 'Date', note: 'Timestamp of last successful sync' },
+            { name: 'integrations.zoho.lock_owner', type: 'String', note: 'Worker ID owning atomic lock' },
+            { name: 'integrations.zoho.lock_expires_at', type: 'Date', note: 'Lease expiry timestamp' }
+          ],
+          indexes: [
+            '{ product_code: 1 } (unique, sparse)',
+            '{ supplier_id: 1, status: 1 }',
+            '{ category: 1, status: 1 }',
+            "{ status: 1, 'integrations.zoho.inventory_id': 1, 'integrations.zoho.auto_export': 1 }"
+          ]
+        },
+        {
+          name: 'InventoryItem',
+          purpose: 'Local replica of Zoho Inventory stock and rates, updated by incoming webhooks',
+          fields: [
+            { name: 'zoho_id', type: 'String (PK)', note: 'Zoho item ID, unique' },
+            { name: 'name', type: 'String', note: 'Item name' },
+            { name: 'sku', type: 'String', note: 'Stock keeping unit' },
+            { name: 'available_stock', type: 'Number', note: 'Current available quantity' },
+            { name: 'actual_stock', type: 'Number', note: 'Physical warehouse quantity' },
+            { name: 'reorder_level', type: 'Number', note: 'Low stock warning threshold' },
+            { name: 'last_sync_at', type: 'Date', note: 'Default: Date.now' }
+          ],
+          indexes: ['{ zoho_id: 1 } (unique)']
+        },
+        {
+          name: 'InventoryAlert',
+          purpose: 'Tracks active and resolved low-stock alerts with deduplication via partial unique index',
+          fields: [
+            { name: 'inventory_item_id', type: 'ObjectId', note: 'Ref: InventoryItem' },
+            { name: 'sku', type: 'String', note: 'Product SKU' },
+            { name: 'reorder_level', type: 'Number', note: 'Configured minimum threshold' },
+            { name: 'stock_at_alert', type: 'Number', note: 'Stock quantity when triggered' },
+            { name: 'status', type: 'String', note: "Enum: ['active', 'resolved'], default: 'active'" }
+          ],
+          indexes: ["{ inventory_item_id: 1 } (unique where status: 'active')"]
+        },
+        {
+          name: 'ZohoAppLock',
+          purpose: 'Atomic distributed mutex lease lock preventing parallel bulk sync race conditions',
+          fields: [
+            { name: '_id', type: 'String', note: "Lock resource identifier (e.g. 'inventory_sync')" },
+            { name: 'lock_owner', type: 'String', note: 'Worker process ID or hostname' },
+            { name: 'lock_expires_at', type: 'Date', note: 'TTL lease expiration timestamp' }
+          ],
+          indexes: ['{ lock_expires_at: 1 } (TTL index)']
+        }
+      ],
+      hardPart: 'Bidirectional race conditions solved by two-tier locking: MongoDB TTL document leases prevent parallel export workers, while inbound webhooks inspect lock_owner before overwriting stock levels to prevent echo overwrites.'
+    },
+
+    synkhealth: {
+      eyebrow: 'Healthcare & Diagnostics · HIPAA Compliant',
+      title: 'Synk Health',
+      summary: 'Diagnostic booking and laboratory administration platform with automated report aggregation, patient scheduling, and encrypted health records.',
+      stack: ['React 19', 'Vite', 'Node.js', 'Express', 'MongoDB', 'Mongoose', 'AES-256-GCM', 'TanStack Query', 'Tailwind CSS'],
+      entities: [
+        {
+          name: 'Order',
+          purpose: 'Tracks patient diagnostic bookings, assigned lab branch, priorities, and 6-stage lifecycle',
+          fields: [
+            { name: 'orderNumber', type: 'String', note: 'Human-readable unique booking code' },
+            { name: 'userId', type: 'ObjectId', note: 'Ref: User (Patient account)' },
+            { name: 'packageId', type: 'ObjectId', note: 'Ref: Package (Diagnostic tests)' },
+            { name: 'locationId', type: 'ObjectId', note: 'Ref: LabLocation (Assigned laboratory)' },
+            { name: 'orderStatus', type: 'Enum', note: "['booked', 'confirmed', 'sample_collected', 'processing', 'completed', 'cancelled']" },
+            { name: 'priority', type: 'Enum', note: "['Routine', 'Urgent', 'STAT'], default: 'Routine'" },
+            { name: 'paymentStatus', type: 'Enum', note: "['pending', 'completed', 'failed']" },
+            { name: 'homeCollection', type: 'Boolean', note: 'Phlebotomist doorstep visit flag' },
+            { name: 'scheduledDate', type: 'Date', note: 'Target specimen collection timestamp' }
+          ],
+          indexes: [
+            '{ orderNumber: 1 } (unique, sparse)',
+            '{ userId: 1, createdAt: -1 }',
+            '{ orderStatus: 1, priority: 1 }'
+          ]
+        },
+        {
+          name: 'MedicalRecord',
+          purpose: 'Secure diagnostic lab reports with field-level AES-256-GCM encryption and LOINC standardization',
+          fields: [
+            { name: 'orderId', type: 'ObjectId', note: 'Ref: Order' },
+            { name: 'patientId', type: 'ObjectId', note: 'Ref: User' },
+            { name: 'labPartnerId', type: 'ObjectId', note: 'Ref: User / LabPartner' },
+            { name: 'results', type: 'Array', note: 'LOINC codes, test names, encrypted test values, reference intervals, abnormal flags' },
+            { name: 'reportPdfUrl', type: 'String', note: 'S3 presigned signed link to tamper-proof PDF' },
+            { name: 'verifiedBy', type: 'ObjectId', note: 'Ref: Pathologist / Medical Director' },
+            { name: 'verifiedAt', type: 'Date', note: 'Clinical sign-off timestamp' }
+          ],
+          indexes: [
+            '{ orderId: 1 } (unique)',
+            '{ patientId: 1, verifiedAt: -1 }',
+            "{ 'results.loincCode': 1 }"
+          ]
+        }
+      ],
+      hardPart: 'Strict HIPAA compliance achieved through cryptographically decoupled storage: diagnostic test values are encrypted with AES-256-GCM using rotating master keys, ensuring patient personally identifiable information (PII) is isolated from laboratory clinical values.'
+    },
+
+    asktrucker: {
+      eyebrow: 'Logistics & Freight · Safety Marketplace',
+      title: 'AskTrucker',
+      summary: 'Freight logistics platform connecting verified commercial motor carriers with qualified drivers across national freight corridors with real-time lane matching and FMCSA safety verification.',
+      stack: ['Next.js', 'React', 'Node.js', 'Express', 'MongoDB', 'Stripe API', 'Twilio SMS', 'Tailwind CSS'],
+      entities: [
+        {
+          name: 'User',
+          purpose: 'Role-segregated accounts for shippers, commercial motor carriers, drivers, and admins',
+          fields: [
+            { name: 'email', type: 'String', note: 'Unique account login identifier' },
+            { name: 'role', type: 'Enum', note: "['shipper', 'carrier', 'driver', 'admin']" },
+            { name: 'companyName', type: 'String', note: 'Registered enterprise freight entity' },
+            { name: 'phone', type: 'String', note: 'Twilio SMS verified contact number' },
+            { name: 'fmcsaStatus', type: 'Enum', note: "['unverified', 'pending', 'authorized', 'rejected']" }
+          ],
+          indexes: ['{ email: 1 } (unique)', '{ role: 1, fmcsaStatus: 1 }']
+        },
+        {
+          name: 'Gig',
+          purpose: 'Freight load postings with origin/destination geospatial coords and tiered Stripe pricing',
+          fields: [
+            { name: 'shipperId', type: 'ObjectId', note: 'Ref: User (Verified shipper)' },
+            { name: 'title', type: 'String', note: 'Lane route description (e.g. Chicago IL to Dallas TX)' },
+            { name: 'origin', type: 'Object', note: '{ city, state, coords: [lng, lat] }' },
+            { name: 'destination', type: 'Object', note: '{ city, state, coords: [lng, lat] }' },
+            { name: 'equipmentType', type: 'Enum', note: "['Flatbed', 'Reefer', 'Dry Van', 'Step Deck']" },
+            { name: 'rate', type: 'Number', note: 'Guaranteed shipper freight payout in USD' },
+            { name: 'tier', type: 'Enum', note: "['standard ($50)', 'highlighted ($100)', 'urgent ($200)']" },
+            { name: 'status', type: 'Enum', note: "['active', 'in_transit', 'completed', 'cancelled']" }
+          ],
+          indexes: [
+            '{ status: 1, createdAt: -1 }',
+            "{ 'origin.coords': '2dsphere' }"
+          ]
+        },
+        {
+          name: 'VerificationRequest',
+          purpose: 'Real-time FMCSA government registry validation for USDOT and MC operating authority',
+          fields: [
+            { name: 'carrierId', type: 'ObjectId', note: 'Ref: User (Motor carrier)' },
+            { name: 'dotNumber', type: 'String', note: 'Department of Transportation identifier' },
+            { name: 'mcNumber', type: 'String', note: 'Motor Carrier operating authority identifier' },
+            { name: 'safetyRating', type: 'String', note: "['Satisfactory', 'Conditional', 'Unsatisfactory']" },
+            { name: 'authorityStatus', type: 'String', note: "['Authorized', 'Pending', 'Revoked']" },
+            { name: 'verifiedAt', type: 'Date', note: 'Government API synchronization timestamp' }
+          ],
+          indexes: ['{ dotNumber: 1 } (unique)']
+        }
+      ],
+      hardPart: 'Federal Motor Carrier Safety Administration (FMCSA) API gating: carriers are automatically quarantined in a non-dispatch state until real-time government operating authority (DOT/MC) and active liability insurance certificates are validated.'
+    },
+
+    mymoneyorder: {
+      eyebrow: 'Fintech & Remittances · Zero-Trust Security',
+      title: 'MyMoneyOrder',
+      summary: 'High-security cross-border remittance and international money order transfer platform with strict KYC compliance, auditability, and automated banking webhooks.',
+      stack: ['Node.js', 'Express', 'React', 'MongoDB', 'Mongoose', 'JWT Token Rotation', '2FA OTP', 'REST API'],
+      entities: [
+        {
+          name: 'Session',
+          purpose: 'Single-use rotating refresh token sessions with family tracking and automatic reuse revocation',
+          fields: [
+            { name: 'userId', type: 'ObjectId', note: 'Ref: User' },
+            { name: 'refreshTokenHash', type: 'String', note: 'SHA-256 cryptographic digest of active token' },
+            { name: 'familyId', type: 'String (UUID)', note: 'Lineage token family tracking group' },
+            { name: 'deviceFingerprint', type: 'String', note: 'Client canvas & user-agent hash' },
+            { name: 'ipAddress', type: 'String', note: 'Client network origin' },
+            { name: 'expiresAt', type: 'Date', note: 'Sliding 7-day expiration' },
+            { name: 'isRevoked', type: 'Boolean', note: 'Invalidated on reuse or logout' }
+          ],
+          indexes: [
+            '{ refreshTokenHash: 1 } (unique)',
+            '{ familyId: 1 }',
+            '{ expiresAt: 1 } (TTL index)'
+          ]
+        },
+        {
+          name: 'Transaction',
+          purpose: 'Idempotent cross-border remittance ledger with currency conversion and settlement locks',
+          fields: [
+            { name: 'transactionId', type: 'String', note: 'Unique human-readable transaction ID' },
+            { name: 'senderId', type: 'ObjectId', note: 'Ref: User (Sender)' },
+            { name: 'recipientId', type: 'ObjectId', note: 'Ref: User (Recipient)' },
+            { name: 'amountSource', type: 'Number', note: 'Remitted amount in originating currency' },
+            { name: 'currencySource', type: 'String', note: 'Origin currency code (e.g. USD, CAD)' },
+            { name: 'amountTarget', type: 'Number', note: 'Disbursed payout amount' },
+            { name: 'currencyTarget', type: 'String', note: 'Payout currency code (e.g. INR, EUR)' },
+            { name: 'exchangeRate', type: 'Number', note: 'Locked exchange rate at transfer initiation' },
+            { name: 'idempotencyKey', type: 'String', note: 'Client UUID preventing duplicate debiting' },
+            { name: 'status', type: 'Enum', note: "['initiated', 'processing', 'settled', 'failed']" }
+          ],
+          indexes: [
+            '{ transactionId: 1 } (unique)',
+            '{ idempotencyKey: 1 } (unique)',
+            '{ senderId: 1, createdAt: -1 }'
+          ]
+        }
+      ],
+      hardPart: 'Zero-trust session security with single-use rotating refresh tokens: if an already-used refresh token is presented, the system detects a potential token theft and immediately revokes the entire token family, killing all active sessions for that user across all devices.'
+    },
+
+    wowbible: {
+      eyebrow: 'Publishing & Scripture CMS · Next.js 16',
+      title: 'WowBible',
+      summary: 'Scripture publishing platform and headless CMS powering multi-language scripture translation, synchronized audio streaming narration, and verse media sharing.',
+      stack: ['Next.js 16', 'React', 'Node.js', 'GraphQL', 'GitLab CI/CD', 'Docker', 'Tailwind CSS'],
+      entities: [
+        {
+          name: 'Book & Chapter',
+          purpose: '1,189 scripture chapters with verse-level text, cross-references, and audio timing metadata',
+          fields: [
+            { name: 'bookId', type: 'Number', note: 'Canonical index (1–66)' },
+            { name: 'name', type: 'String', note: 'Book display name (Genesis, John, etc.)' },
+            { name: 'chapterNumber', type: 'Number', note: 'Chapter sequence within book' },
+            { name: 'verses', type: 'Array', note: 'Verse number, translated text, and footnotes' },
+            { name: 'audioUrl', type: 'String', note: 'CDN streaming audio source URL' },
+            { name: 'audioTimestamps', type: 'Array', note: 'Precision verse timing markers [{ verse, startSec, endSec }]' }
+          ],
+          indexes: [
+            '{ bookId: 1, chapterNumber: 1 } (unique)'
+          ]
+        },
+        {
+          name: 'AudioNarration',
+          purpose: 'High-fidelity audio narration asset catalog with CDN distribution and bitrate variants',
+          fields: [
+            { name: 'chapterId', type: 'ObjectId', note: 'Ref: Chapter' },
+            { name: 'narrator', type: 'String', note: 'Voice artist identity' },
+            { name: 'durationSec', type: 'Number', note: 'Total runtime in seconds' },
+            { name: 'bitrate', type: 'String', note: '64kbps, 128kbps, 256kbps stream tiers' }
+          ],
+          indexes: ['{ chapterId: 1 }']
+        }
+      ],
+      hardPart: 'Next.js 16 App Router migration utilizing static params and Incremental Static Regeneration (ISR) to cache 1,189 scripture chapters with sub-35ms TTFB, coupled with precision HTML5 audio time-update synchronization for real-time verse highlight narration.'
+    },
+
+    kbc: {
+      eyebrow: 'Executive B2B Network · Founder Platform',
+      title: 'Kolkata Business Club',
+      summary: 'Exclusive B2B networking and executive community platform for business founders and enterprise leaders in Kolkata.',
+      stack: ['React', 'Node.js', 'Express', 'MongoDB', 'Mongoose', 'Canvas Palette Extraction', 'QR/NFC API'],
+      entities: [
+        {
+          name: 'Member',
+          purpose: 'Executive membership profile with verified enterprise credentials, NFC tag UID, and dynamic styling',
+          fields: [
+            { name: 'name', type: 'String', note: 'Founder / executive full name' },
+            { name: 'company', type: 'String', note: 'Enterprise entity name' },
+            { name: 'designation', type: 'String', note: 'Leadership title (CEO, MD, Founder)' },
+            { name: 'tier', type: 'Enum', note: "['Executive', 'Corporate', 'Patron']" },
+            { name: 'nfcUid', type: 'String', note: 'Physical NFC card chip identifier (sparse)' },
+            { name: 'qrPayload', type: 'String', note: 'Cryptographically signed verification token' },
+            { name: 'logoUrl', type: 'String', note: 'Company brand asset' },
+            { name: 'extractedPalette', type: 'Array', note: 'Client-side extracted primary & accent hex colors' }
+          ],
+          indexes: ['{ qrPayload: 1 } (unique)', '{ nfcUid: 1 } (sparse)']
+        },
+        {
+          name: 'Requirement',
+          purpose: 'B2B opportunity and sourcing exchange board with direct founder-to-founder messaging',
+          fields: [
+            { name: 'authorId', type: 'ObjectId', note: 'Ref: Member (Verified founder)' },
+            { name: 'title', type: 'String', note: 'Business requirement or procurement need' },
+            { name: 'category', type: 'String', note: 'Industry classification' },
+            { name: 'urgency', type: 'Enum', note: "['Normal', 'High', 'STAT']" },
+            { name: 'status', type: 'Enum', note: "['open', 'fulfilling', 'closed']" }
+          ],
+          indexes: ['{ status: 1, createdAt: -1 }', '{ category: 1 }']
+        }
+      ],
+      hardPart: 'Dynamic digital NFC/QR member cards rendered with real-time client-side logo color extraction: logos are sampled via an off-screen HTML5 Canvas to compute dominant and accent hues, automatically styling the iridescent digital card without manual design intervention.'
+    },
+
+    cmsbuilder: {
+      eyebrow: 'Enterprise CPaaS & CMS · Next.js 16 App Router',
+      title: 'Full CMS System Builder (100Coins)',
+      summary: 'Enterprise CPaaS and telecommunications portal featuring a modular No-Code Page Builder CMS, dynamic 80+ CSS token theming engine, and high-throughput SMPP messaging.',
+      stack: ['Next.js 16', 'React 19', 'TypeScript', 'Tailwind CSS 4', 'MongoDB', 'Mongoose', 'Tiptap', 'Nodemailer'],
+      entities: [
+        {
+          name: 'Page',
+          purpose: 'Stores dynamic landing page templates, navigation links, SEO metadata, and ordered UI sections',
+          fields: [
+            { name: 'pageName', type: 'String', note: 'Human-readable page title, trimmed' },
+            { name: 'template', type: 'String', note: 'Layout template identifier' },
+            { name: 'slug', type: 'String', note: 'Unique URL route path, lowercase, indexed' },
+            { name: 'navTabName', type: 'String', note: 'Navigation header label' },
+            { name: 'footerSection', type: 'String', note: 'Footer grouping category' },
+            { name: 'metaTitle', type: 'String', note: 'SEO title tag' },
+            { name: 'metaDescription', type: 'String', note: 'SEO meta description' },
+            { name: 'sections', type: 'Array', note: 'Subdocuments with type (String), order (Number), data (Mixed)' }
+          ],
+          indexes: ['{ slug: 1 } (unique)']
+        },
+        {
+          name: 'contactFormData',
+          purpose: 'Enterprise demo requests, service inquiries, and customer contact leads',
+          fields: [
+            { name: 'name', type: 'String', note: 'Lead contact name' },
+            { name: 'companyName', type: 'String', note: 'Business enterprise name' },
+            { name: 'email', type: 'String', note: 'Corporate email address' },
+            { name: 'phone', type: 'String', note: 'Contact telephone number' },
+            { name: 'services', type: 'Array', note: 'Selected telecom domains (smsc, cpass, rcs, whatsapp)' },
+            { name: 'contactType', type: 'String', note: "Enum: ['contact', 'enquiry']" },
+            { name: 'status', type: 'Object', note: 'Delivery status for company and client email notifications' }
+          ],
+          indexes: []
+        },
+        {
+          name: 'ThemeTokens',
+          purpose: 'Centralized CSS variable engine with 80+ color tokens for runtime zero-re-render re-skinning',
+          fields: [
+            { name: 'themeId', type: 'String', note: 'Preset identifier (default, darkPro, oceanBlue, royalPurple)' },
+            { name: '--primary', type: 'CSS Color', note: 'Primary branding hex/rgb' },
+            { name: '--card1bg..6', type: 'CSS Color', note: 'Component background elevations' },
+            { name: '--navy', type: 'CSS Color', note: 'Contrast text and heading color' }
+          ],
+          indexes: []
+        }
+      ],
+      hardPart: 'Engineered a centralized CSS custom property engine in lib/themes.ts that directly mutates root document CSS variables at runtime across 80+ tokens, instantly updating styled components with zero virtual DOM re-render overhead.'
+    },
+
+    bansal: {
+      eyebrow: 'Wholesale E-Commerce · High Concurrency',
+      title: 'Bansal NX',
+      summary: 'Wholesale and retail fashion e-commerce platform handling dynamic multi-tier volume pricing, bulk cart orders, inventory reserve locks, and automated invoicing.',
+      stack: ['React', 'Node.js', 'PostgreSQL', 'Razorpay SDK', 'Redux Toolkit', 'Bootstrap'],
+      entities: [
+        {
+          name: 'Products & Wholesale Tiers',
+          purpose: 'High-volume product catalog with dynamic quantity-break pricing curves',
+          fields: [
+            { name: 'sku', type: 'String (PK)', note: 'Unique garment catalog code' },
+            { name: 'base_price', type: 'Numeric', note: 'Single-unit retail price' },
+            { name: 'tier_discounts', type: 'JSONB', note: 'Volume discounts: 50+ pcs: 12%, 100+ pcs: 20%, 500+ pcs: 35%' },
+            { name: 'stock_quantity', type: 'Integer', note: 'Physical warehouse count' },
+            { name: 'reserve_quantity', type: 'Integer', note: 'Active checkout reservations' }
+          ],
+          indexes: ['CREATE UNIQUE INDEX idx_products_sku ON products(sku)']
+        }
+      ],
+      hardPart: 'Optimistic cart reserve locks preventing double-allocation of high-demand wholesale inventory batches during flash sales, synchronized with Razorpay webhook idempotency.'
+    }
+  };
+
+  function openSpecModal(specId) {
+    var data = SPECS_DATA[specId];
+    if (!data) return;
+    specEyebrow.textContent = data.eyebrow;
+    specTitle.innerHTML = data.title + ' <em>Technical Architecture</em>';
+
+    var html = `
+      <p style="color:var(--dim);margin:0 0 16px;font-size:14px;line-height:1.6;">${data.summary}</p>
+      
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;">
+        ${data.stack.map(function(s) { return '<span class="p-card-tag">' + s + '</span>'; }).join('')}
+      </div>
+
+      <div style="display:grid;gap:18px;">
+        ${data.entities.map(function(ent) {
+          return `
+            <div style="border:1px solid var(--line);border-radius:6px;padding:16px;background:var(--panel);">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;">
+                <h4 style="margin:0;font:500 14px var(--font-m);color:var(--gold);">${ent.name}</h4>
+                <span style="font:400 11px var(--font-m);color:var(--dim);">${ent.purpose}</span>
+              </div>
+              <table class="spec-table">
+                <thead>
+                  <tr><th>Field</th><th>Type</th><th>Notes & Constraints</th></tr>
+                </thead>
+                <tbody>
+                  ${ent.fields.map(function(f) {
+                    return '<tr><td><code>' + f.name + '</code></td><td>' + f.type + '</td><td>' + f.note + '</td></tr>';
+                  }).join('')}
+                </tbody>
+              </table>
+              ${ent.indexes && ent.indexes.length ? `
+                <div style="margin-top:10px;font:400 11px var(--font-m);color:var(--dim);">
+                  <strong style="color:var(--ink);">Indexes:</strong> ${ent.indexes.map(function(idx) { return '<code>' + idx + '</code>'; }).join(' · ')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="border-left:2px solid var(--gold);padding:12px 16px;background:color-mix(in srgb,var(--gold) 8%,transparent);margin-top:14px;border-radius:0 4px 4px 0;">
+        <h5 style="margin:0 0 6px;font:500 11px var(--font-m);letter-spacing:0.15em;text-transform:uppercase;color:var(--gold);">Engineering Hard Part</h5>
+        <p style="margin:0;font-size:13px;color:var(--ink);line-height:1.55;">${data.hardPart}</p>
+      </div>
+      <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--rim);display:flex;gap:12px;align-items:center;">
+        <button type="button" class="p-card-btn primary sim-switch-btn" data-sim="${specId}" style="width:auto;padding:10px 18px;font-size:13px;cursor:pointer;">✦ Launch 3D Simulation for this Platform →</button>
+      </div>
+    `;
+
+    specContent.innerHTML = html;
+    specModal.classList.add('open');
+    specModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSpecModal() {
+    specModal.classList.remove('open');
+    specModal.setAttribute('aria-hidden', 'true');
+  }
+
+  specClose.addEventListener('click', closeSpecModal);
+
+  // Delegate click for spec buttons and outro items
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && (e.target.closest('.spec-btn') || e.target.closest('[data-spec]'));
+    if (btn) {
+      var specId = btn.getAttribute('data-spec');
+      if (specId) {
+        openSpecModal(specId);
+      }
+    }
+  });
+
+  addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (specModal.classList.contains('open')) {
+        closeSpecModal();
+      } else if (projModal.classList.contains('open')) {
+        closeProjectsModal();
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'CLOSE_INSIDE_NOVA' }, '*');
+      }
+    }
+  });
+
+  /* theme toggle */
+  var modeBtn = $('#mode');
+  function syncMode() {
+    var dark = T.dark;
+    modeBtn.textContent = dark ? 'Day' : 'Night'; modeBtn.setAttribute('aria-pressed', dark ? 'false' : 'true');
+    modeBtn.setAttribute('aria-label', dark ? 'Switch to day mode' : 'Switch to night mode');
+  }
+  modeBtn.addEventListener('click', function () {
+    var nextTheme = T.dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', nextTheme);
+    try { localStorage.setItem('theme', nextTheme); } catch (e) {}
+    applyTheme(); syncMode();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'THEME_CHANGE', theme: nextTheme }, '*');
+    }
+  });
+  var mq = matchMedia('(prefers-color-scheme: light)');
+  mq.addEventListener && mq.addEventListener('change', function () { if (!root.getAttribute('data-theme')) { applyTheme(); syncMode(); } });
+
+  /* ── Messages from Parent Window ─────────────────────── */
+  window.addEventListener('message', function (e) {
+    if (!e.data) return;
+    if (e.data.project) {
+      switchProject(e.data.project);
+    }
+    if (e.data.type === 'INIT') {
+      resize();
+      if (e.data.project) {
+        switchProject(e.data.project);
+      }
+      if (e.data.theme) {
+        root.setAttribute('data-theme', e.data.theme);
+        applyTheme(); syncMode();
+      }
+      if (e.data.view === 'projects') {
+        closeSpecModal();
+        openProjectsModal();
+      } else if (e.data.view === 'database' || e.data.view === 'data') {
+        closeProjectsModal();
+        closeSpecModal();
+        setTimeout(function () { go(1); }, 120);
+      } else if (e.data.view === 'workflows' || e.data.view === 'flow') {
+        closeProjectsModal();
+        closeSpecModal();
+        setTimeout(function () { go(2); }, 120);
+      } else if (e.data.view === 'roles') {
+        closeProjectsModal();
+        closeSpecModal();
+        setTimeout(function () { go(3); }, 120);
+      } else {
+        closeProjectsModal();
+        closeSpecModal();
+        go(0);
+      }
+    }
+    if (e.data.type === 'SET_THEME' && e.data.theme) {
+      root.setAttribute('data-theme', e.data.theme);
+      applyTheme(); syncMode();
+    }
+  });
+
+  /* ── Loop ──────────────────────────────────────────── */
+  var tmp = GL ? new THREE.Vector3() : null, clock = GL ? new THREE.Clock() : null;
+  var railBtns = $$('.rail button:not(#tab-projects)');
+  var lastActive = -1;
+  var camP = GL ? new THREE.Vector3() : null, camT = GL ? new THREE.Vector3() : null;
+  function frame() {
+    requestAnimationFrame(frame);
+    var y = scrollY || window.pageYOffset || 0;
+    F = stageF(y);
+    if (isNaN(F)) F = 0;
+    var maxTop = (tops && tops[3] != null ? tops[3] : 0) + (heights && heights[3] != null ? heights[3] : 0);
+    var vh = innerHeight || window.innerHeight || 1;
+    outro = vh > 0 ? ease((y - (maxTop - vh)) / vh) : 0;
+    if (isNaN(outro)) outro = 0;
+
+    var dt = GL && clock ? Math.min(clock.getDelta(), 0.05) : 0.016;
+    if (isNaN(dt) || dt <= 0) dt = 0.016;
+    if (isNaN(Fs)) Fs = 0;
+    if (isNaN(outS)) outS = 0;
+
+    Fs += (F - Fs) * Math.min(1, dt * 5);
+    outS += (outro - outS) * Math.min(1, dt * 4);
+    if (isNaN(Fs)) Fs = 0;
+    if (isNaN(outS)) outS = 0;
+
+    var act = Math.round(Fs);
+    act = Math.max(0, Math.min(3, isNaN(act) ? 0 : act));
+    if (act !== lastActive) {
+      lastActive = act;
+      railBtns.forEach(function (b, i) { b.setAttribute('aria-current', i === act ? 'true' : 'false'); });
+    }
+
+    if (!GL || !clock || !camera || !renderer) return;
+
+    var safeFs = Math.max(0, Math.min(3, isNaN(Fs) ? 0 : Fs));
+    var t = clock.elapsedTime || 0;
+    var k0 = Math.max(0, Math.min(2, Math.floor(safeFs)));
+    var f = Math.max(0, Math.min(1, safeFs - k0));
+    var e = ease(f);
+
+    var A = CAM[k0] || CAM[0] || { p: [0, 1.5, 17], t: [0, 0, 0] };
+    var B = CAM[Math.min(3, k0 + 1)] || CAM[1] || A;
+
+    camP.set(
+      A.p[0] + (B.p[0] - A.p[0]) * e,
+      A.p[1] + (B.p[1] - A.p[1]) * e + Math.sin(Math.PI * e) * 3,
+      A.p[2] + (B.p[2] - A.p[2]) * e - Math.sin(Math.PI * e) * 4
+    );
+    camT.set(
+      A.t[0] + (B.t[0] - A.t[0]) * e,
+      A.t[1] + (B.t[1] - A.t[1]) * e,
+      A.t[2] + (B.t[2] - A.t[2]) * e
+    );
+    camP.x += (ptr.x || 0) * 0.7;
+    camP.y += -(ptr.y || 0) * 0.4;
+    camP.z += outS * 7;
+    camP.y += outS * 2;
+
+    camera.position.copy(camP);
+    camera.lookAt(camT);
+    camera.rotateZ(Math.sin(Math.PI * e) * 0.05);
+
+    groups.forEach(function (g, i) {
+      if (g) g.visible = Math.abs(safeFs - i) < 1.25;
+    });
+
+    var s = reduced ? 0 : 1;
+    /* intro */
+    if (core0) { core0.rotation.y = t * 0.12 * s; core0.rotation.x = t * 0.05 * s; }
+    if (ring0) { ring0.rotation.z = t * 0.08 * s; }
+    sats.forEach(function (st, i) {
+      if (!st || !st.g) return;
+      var a = st.a + t * 0.22 * s;
+      st.g.position.set(Math.cos(a) * 6.4, Math.sin(a * 0.8 + i) * 1.6, Math.sin(a) * 3.6);
+      st.g.rotation.y = t * 0.6;
+      st.g.rotation.x = t * 0.4;
+    });
+
+    /* data */
+    if (groups[1]) {
+      groups[1].rotation.y = Math.sin(t * 0.15) * 0.16 * s + (ptr.x || 0) * 0.12;
+      groups[1].rotation.x = (ptr.y || 0) * 0.05;
+    }
+    edgeObjs.forEach(function (eo) {
+      if (!eo || !eo.dot) return;
+      var u = (eo.off + t * eo.sp) % 1;
+      eo.dot.position.lerpVectors(eo.A, eo.B, u);
+    });
+
+    /* flow */
+    if (nova) nova.rotation.y = t * 0.25 * s;
+    if (zoho) zoho.rotation.y = -t * 0.2 * s;
+    if (gate) gate.rotation.x = t * 0.4 * s;
+
+    /* roles */
+    if (core3) { core3.rotation.y = t * 0.2 * s; core3.rotation.x = t * 0.08 * s; }
+    Object.keys(resObjs).forEach(function (id) {
+      if (resObjs[id] && resObjs[id].g) resObjs[id].g.rotation.y = t * 0.35 * s;
+    });
+    if (groups[3]) groups[3].rotation.y = Math.sin(t * 0.12) * 0.12 * s + (ptr.x || 0) * 0.1;
+    if (dust) dust.rotation.y = t * 0.004 * s;
+
+    renderer.render(scene, camera);
+
+    /* labels */
+    for (var i = 0; i < LABS.length; i++) {
+      var l = LABS[i], w = weight(l.k) * (1 - outS);
+      if (w < 0.02) {
+        if (l.el.style.opacity !== '0') {
+          l.el.style.opacity = 0;
+          l.el.style.pointerEvents = 'none';
+          l.el.tabIndex = -1;
+        }
+        continue;
+      }
+      l.obj.getWorldPosition(tmp);
+      tmp.project(camera);
+      if (tmp.z > 1) { l.el.style.opacity = 0; continue; }
+      var px = (tmp.x * 0.5 + 0.5) * W, py = (-tmp.y * 0.5 + 0.5) * H;
+      l.el.style.transform = 'translate(' + (px - l.el.offsetWidth / 2 + l.dx).toFixed(1) + 'px,' + (py + l.dy).toFixed(1) + 'px)';
+      l.el.style.opacity = w.toFixed(2);
+      l.el.style.pointerEvents = w > 0.6 ? 'auto' : 'none';
+      l.el.tabIndex = w > 0.6 ? 0 : -1;
+    }
+  }
+
+  /* ── Boot ──────────────────────────────────────────── */
+  readTheme();
+  if (GL) { build(); applyTheme(); }
+  if (currentProjectKey && currentProjectKey !== 'novagts') {
+    switchProject(currentProjectKey);
+  } else {
+    rebuildOutro('novagts');
+    idle1();
+    pickRole(0);
+    setState('not_synced');
+    say('Ready. Press Add to Zoho. In the real app an admin does this per product, or runs Sync All.');
+  }
+  t0log = performance.now();
+  syncMode();
+
+  var savedChapter = null;
+  try { savedChapter = parseInt(localStorage.getItem('agy_sim_chapter'), 10); } catch (e) {}
+  if (!isNaN(savedChapter) && savedChapter > 0 && savedChapter <= 3) {
+    setTimeout(function () { go(savedChapter); }, 220);
+  }
+  addEventListener('resize', resize);
+  addEventListener('load', function () { resize(); });
+  resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
+
