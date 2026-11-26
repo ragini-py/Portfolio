@@ -84,6 +84,10 @@ async function boot() {
   });
   lenis.on('scroll', (e) => world.setScroll(e.progress ?? 0));
   world.setScroll(0);
+  window.__world = world;
+  window.__lenis = lenis;
+  window.__nav = nav;
+  window.__ui = ui;
 
   addEventListener('resize', () => world.resize());
   addEventListener('pointermove', (e) => {

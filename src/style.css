@@ -153,12 +153,9 @@ html.lenis, html.lenis body { height: auto; }
 .cap.in { opacity: 1; visibility: visible; transition: opacity 1.2s var(--ease); }
 .cap h2, .cap p.body, .cap .kicker, .cap .mail, .cap .links { text-shadow: 0 0 28px color-mix(in srgb, var(--bg) 80%, transparent), 0 0 8px color-mix(in srgb, var(--bg) 60%, transparent); }
 .cap::before {
-  content: attr(data-ghost); position: fixed; left: 0; top: 50%; z-index: -1;
-  font: italic 300 clamp(120px, 24vw, 380px) / 1 var(--serif); white-space: nowrap;
-  color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--gold) 28%, transparent);
-  transform: translate(calc(8vw - var(--k, 0) * 28vw), -50%); opacity: 0; transition: opacity 1.6s;
+  display: none !important;
+  content: none !important;
 }
-.cap.in::before { opacity: 1; }
 .cap-index { bottom: 18vh; } .cap-works { bottom: 16vh; } .cap-tide { top: 20vh; } .cap-gate { top: 22vh; }
 .cap .kicker { font: 500 11px var(--mono); letter-spacing: 0.28em; text-transform: uppercase; color: var(--gold-hi); margin: 0 0 22px; }
 .cap h2 { margin: 0; font-weight: 300; font-size: clamp(40px, 7.2vw, 112px); line-height: 0.96; letter-spacing: -0.02em; }
@@ -1285,7 +1282,6 @@ body.has-overlay .tip {
   .prism { transition: none; }
 }
 
-:root[data-theme='light'] .cap::before { -webkit-text-stroke-color: color-mix(in srgb, var(--gold) 46%, transparent); }
 :root[data-theme='light'] .hint { color: var(--ink); }
 :root[data-theme='light'] .rail button { color: var(--dim); }
 

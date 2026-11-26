@@ -674,6 +674,96 @@ export function createWorld({ canvas, content, reduced = false, callbacks = {} }
   });
   scene.add(asteroidGroup);
 
+  // ── Magical Celestial Flank Elements (First Scroll: Z = -16 to -50) ───
+  const flankGroup = new THREE.Group();
+  scene.add(flankGroup);
+
+  // 1. Bioluminescent Lantern Spirits (Gentle drifting celestial wisps)
+  const dreamWisps = [];
+  const WISP_COORDS = [
+    { x: -8.8, y: 2.2, z: -18, seed: 0.5, col: '#ffd875' },
+    { x: 9.4, y: 3.5, z: -25, seed: 1.8, col: '#84e6f4' },
+    { x: -11.2, y: 4.2, z: -32, seed: 3.1, col: '#e8b0ff' },
+    { x: 8.2, y: -0.6, z: -38, seed: 4.4, col: '#ffc862' },
+    { x: -9.5, y: -1.2, z: -44, seed: 2.3, col: '#7fe0e8' },
+  ];
+
+  WISP_COORDS.forEach((cfg) => {
+    const wg = new THREE.Group();
+    wg.position.set(cfg.x, cfg.y, cfg.z);
+
+    // Glowing wisp spirit core
+    const wispCoreMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(cfg.col),
+      emissive: new THREE.Color(cfg.col),
+      emissiveIntensity: 1.4,
+      roughness: 0.1,
+    });
+    const wispCore = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), wispCoreMat);
+
+    // Delicate fairy orbit ring
+    const ringMat = goldLine(0.65);
+    const wispRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.008, 6, 64), ringMat);
+    wispRing.rotation.x = Math.PI / 3;
+
+    // Small firefly halo motes
+    const moteCount = 6;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let k = 0; k < moteCount; k++) {
+      const a = (k / moteCount) * Math.PI * 2;
+      const r = 0.5 + Math.random() * 0.35;
+      motePos[k * 3] = Math.cos(a) * r;
+      motePos[k * 3 + 1] = (Math.random() - 0.5) * 0.4;
+      motePos[k * 3 + 2] = Math.sin(a) * r;
+    }
+    const motesGeo = new THREE.BufferGeometry();
+    motesGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const motesMat = new THREE.PointsMaterial({
+      size: 0.07,
+      color: new THREE.Color(cfg.col),
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    blendMats.push(motesMat);
+    const motes = new THREE.Points(motesGeo, motesMat);
+
+    wg.add(wispCore, wispRing, motes);
+    flankGroup.add(wg);
+    dreamWisps.push({ g: wg, core: wispCore, ring: wispRing, motes, ...cfg });
+  });
+
+  // 3. Miniature Nautilus Star Spirals (Floating micro-galaxies)
+  const starSpirals = [];
+  [-1, 1].forEach((dir, sIdx) => {
+    const spiralPts = [];
+    const count = 55;
+    for (let k = 0; k < count; k++) {
+      const theta = (k / count) * Math.PI * 4.5;
+      const rad = 0.18 * Math.exp(0.35 * theta);
+      spiralPts.push(Math.cos(theta * dir) * rad, Math.sin(theta * dir) * rad, (Math.random() - 0.5) * 0.15);
+    }
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.Float32BufferAttribute(spiralPts, 3));
+    const sMat = new THREE.PointsMaterial({
+      size: 0.08,
+      color: colors.goldHi,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    blendMats.push(sMat);
+    const spiralMesh = new THREE.Points(sGeo, sMat);
+    const sg = new THREE.Group();
+    sg.position.set(dir * 12.8, sIdx === 0 ? 3.4 : -1.8, -28 - sIdx * 12);
+    sg.rotation.x = Math.PI / 4;
+    sg.add(spiralMesh);
+    flankGroup.add(sg);
+    starSpirals.push({ g: sg, mesh: spiralMesh, dir });
+  });
+
   // ── Shooting Star System ──────────────────────────────────
   const meteorMat = new THREE.LineBasicMaterial({
     color: colors.goldHi,
@@ -1040,7 +1130,7 @@ export function createWorld({ canvas, content, reduced = false, callbacks = {} }
   function update(time) {
     const dt = Math.min(0.05, time - last);
     last = time;
-    state.p = damp(state.p, state.target, reduced ? 12 : 3.2, dt);
+    state.p = damp(state.p, state.target, 12, dt);
     state.themeT = damp(state.themeT, themeGoal, 3.5, dt);
     state.pulse = damp(state.pulse, 0, 3, dt);
     applyPalette();
@@ -1161,6 +1251,27 @@ export function createWorld({ canvas, content, reduced = false, callbacks = {} }
         a.mesh.rotation.x += dt * a.rotSpeed[0];
         a.mesh.rotation.y += dt * a.rotSpeed[1];
         a.mesh.rotation.z += dt * a.rotSpeed[2];
+      });
+    }
+
+    // Ethereal Flank Elements update (First scroll: p ~ 0.04 to 0.45)
+    const flankFade = smoothstep(0.04, 0.12, state.p) * (1 - smoothstep(0.38, 0.46, state.p));
+    flankGroup.visible = flankFade > 0.005;
+    if (flankGroup.visible) {
+      // 1. Bioluminescent Lantern Spirits (Gentle drifting celestial wisps)
+      dreamWisps.forEach((w) => {
+        w.g.position.y = w.y + Math.sin(t * 1.5 + w.seed) * 0.32;
+        w.g.position.x = w.x + Math.cos(t * 0.85 + w.seed * 2) * 0.22;
+        w.ring.rotation.z = t * 1.2 + w.seed;
+        w.ring.rotation.y = t * 0.75;
+        const pulse = 0.88 + 0.22 * Math.sin(t * 3.2 + w.seed * 3);
+        w.core.scale.setScalar(pulse);
+        w.motes.rotation.y = t * 0.45 + w.seed;
+      });
+
+      // 2. Miniature Nautilus Star Spirals (Micro-galaxies spinning)
+      starSpirals.forEach((s) => {
+        s.mesh.rotation.z = t * 0.16 * s.dir;
       });
     }
 
@@ -1319,6 +1430,7 @@ export function createWorld({ canvas, content, reduced = false, callbacks = {} }
     update,
     resize,
     setScroll: (p) => { state.target = clamp(p); },
+    snapScroll: (p) => { state.target = state.p = clamp(p); },
     setPointer: (cx, cy) => {
       pointer.x = (cx / innerWidth) * 2 - 1;
       pointer.y = -((cy / innerHeight) * 2 - 1);

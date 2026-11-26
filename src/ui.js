@@ -123,7 +123,6 @@ export function createUI(content, hooks = {}) {
     if (!c) return;
     const el = document.createElement('section');
     el.className = `cap cap-${s.id}`;
-    el.dataset.ghost = s.label.toUpperCase();
     if (s.id !== 'gate') el.setAttribute('aria-hidden', 'true');
     let n = 0;
     const title = c.title
