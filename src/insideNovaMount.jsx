@@ -3,6 +3,21 @@ let iframeEl = null;
 let currentCloseHandler = null;
 let currentThemeChangeHandler = null;
 let currentProjectChangeHandler = null;
+let isIframeReady = false;
+let pendingInit = null;
+
+function sendInitPayload(payload) {
+  if (!payload || !iframeEl) return;
+  try {
+    iframeEl.focus();
+    iframeEl.contentWindow?.postMessage({
+      type: 'INIT',
+      theme: payload.theme,
+      view: payload.view,
+      project: payload.project
+    }, '*');
+  } catch (err) {}
+}
 
 export function mountInsideNova(container, { onThemeChange, onClose, onProjectChange }) {
   containerEl = container;
@@ -22,7 +37,19 @@ export function mountInsideNova(container, { onThemeChange, onClose, onProjectCh
 
   iframeEl = container.querySelector('#inside-nova-frame');
 
+  const onReady = () => {
+    isIframeReady = true;
+    if (pendingInit) {
+      sendInitPayload(pendingInit);
+    }
+  };
+
+  iframeEl?.addEventListener('load', onReady);
+
   window.addEventListener('message', (e) => {
+    if (e.data?.type === 'INSIDE_NOVA_READY') {
+      onReady();
+    }
     if (e.data?.type === 'CLOSE_INSIDE_NOVA') {
       closeInsideNova();
       currentCloseHandler?.();
@@ -50,18 +77,14 @@ export function openInsideNova(theme = 'dark', view = 'intro', project = null) {
       }
     }
 
-    const sendInit = () => {
-      try {
-        iframeEl?.focus();
-        iframeEl?.contentWindow?.postMessage({ type: 'INIT', theme, view, project }, '*');
-      } catch (err) {}
-    };
+    pendingInit = { theme, view, project };
+    sendInitPayload(pendingInit);
 
     // Staged triggers to ensure layout is measured after unhiding iframe
     requestAnimationFrame(() => {
-      sendInit();
-      setTimeout(sendInit, 50);
-      setTimeout(sendInit, 180);
+      sendInitPayload(pendingInit);
+      setTimeout(() => sendInitPayload(pendingInit), 60);
+      setTimeout(() => sendInitPayload(pendingInit), 220);
     });
   }
 }

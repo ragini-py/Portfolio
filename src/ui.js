@@ -96,7 +96,7 @@ export function createUI(content, hooks = {}) {
         try {
           localStorage.setItem('agy_sim_project', proj);
           if (history.replaceState) {
-            history.replaceState(null, '', '#' + proj);
+            history.replaceState({ db: true, project: proj }, '', '#' + proj);
           }
         } catch (e) {}
       }
@@ -257,10 +257,20 @@ export function createUI(content, hooks = {}) {
 
   // ── Browser History & Back button synchronization ────────
   window.addEventListener('popstate', () => {
-    if (prismOpen) closePrism(true);
-    else if (!plain.hidden) closePlain(false);
-    else if (panelOpen) closeProject();
-    else if (dbOpen) closeDatabase();
+    const h = (location.hash || '').replace('#', '').trim();
+    if (!h) {
+      if (prismOpen) closePrism(true);
+      else if (!plain.hidden) closePlain(false);
+      else if (panelOpen) closeProject();
+      else if (dbOpen) closeDatabase(true);
+    } else if (KNOWN_PROJECTS.includes(h)) {
+      if (!dbOpen && !prismOpen) {
+        openDatabase(h);
+      } else {
+        const curTheme = root.getAttribute('data-theme') || 'dark';
+        openInsideNova(curTheme, 'database', h);
+      }
+    }
   });
 
   // ── Theme ─────────────────────────────────────────────────
@@ -301,6 +311,9 @@ export function createUI(content, hooks = {}) {
   function closeProject() {
     if (!panelOpen) return;
     panelOpen = false;
+    if (location.hash) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
     gsap.to(scrim, { opacity: 0, duration: 0.4 });
     gsap.to(panel, {
       xPercent: 100, duration: 0.55, ease: 'power3.in',
@@ -353,8 +366,10 @@ export function createUI(content, hooks = {}) {
   function closeDatabase(fromPopstate = false) {
     if (!dbOpen) return;
     dbOpen = false;
-    if (!fromPopstate && history.state?.db) {
-      try { history.back(); } catch (e) {}
+    if (!fromPopstate) {
+      if (location.hash) {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      }
     }
     closeInsideNova();
     document.body.style.overflow = '';
@@ -685,8 +700,10 @@ export function createUI(content, hooks = {}) {
   function closePrism(fromPopstate = false) {
     if (!prismOpen) return;
     prismOpen = false;
-    if (!fromPopstate && history.state?.prism) {
-      try { history.back(); } catch (e) {}
+    if (!fromPopstate) {
+      if (location.hash) {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      }
     }
     closeInsideNova();
     document.body.style.overflow = '';
@@ -831,9 +848,9 @@ export function createUI(content, hooks = {}) {
     if (KNOWN_PROJECTS.includes(initHash) || initHash === 'inside-nova' || initHash === 'backend-sync') {
       const p = KNOWN_PROJECTS.includes(initHash) ? initHash : (localStorage.getItem('agy_sim_project') || 'novagts');
       const view = (initHash === 'inside-nova') ? 'intro' : 'database';
-      setTimeout(() => openDatabase(p, view), 180);
+      setTimeout(() => openDatabase(p, view), 60);
     } else if (initHash === 'projects-architecture' || initHash === 'projects-directory' || initHash === 'projects') {
-      setTimeout(() => openPrism(), 180);
+      setTimeout(() => openPrism(), 60);
     }
   }
 
@@ -846,6 +863,10 @@ export function createUI(content, hooks = {}) {
         const curTheme = root.getAttribute('data-theme') || 'dark';
         openInsideNova(curTheme, 'database', h);
       }
+    } else if (!h) {
+      if (dbOpen) closeDatabase(true);
+      if (prismOpen) closePrism(true);
+      if (panelOpen) closeProject();
     }
   });
 

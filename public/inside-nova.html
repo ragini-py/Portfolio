@@ -661,6 +661,9 @@
   var initialProjKey = 'novagts';
   try {
     var pHash = (location.hash || '').replace('#', '').trim();
+    if (!pHash && window.parent && window.parent !== window) {
+      try { pHash = (window.parent.location.hash || '').replace('#', '').trim(); } catch (e) {}
+    }
     var pQuery = new URLSearchParams(location.search).get('project');
     var pLocal = localStorage.getItem('agy_sim_project');
     if (pHash && window.PROJECTS_DATA && window.PROJECTS_DATA[pHash]) initialProjKey = pHash;
@@ -1535,7 +1538,9 @@
     if (lede0) lede0.innerHTML = p.summary || p.desc || '';
     if (chips0 && p.chips) {
       chips0.innerHTML = p.chips.map(function (c, i) {
-        return '<li class="chip' + (i === 1 ? ' sim' : '') + '"><i></i>' + c + '</li>';
+        var txt = typeof c === 'string' ? c : (c.text || c.label || '');
+        var cls = (typeof c === 'object' && c.sim) || i === 1 ? ' sim' : (typeof c === 'object' && c.warn) ? ' warn' : '';
+        return '<li class="chip' + cls + '"><i></i>' + txt + '</li>';
       }).join('');
     }
 
@@ -2365,6 +2370,9 @@
   addEventListener('load', function () { resize(); });
   resize();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+  if (window.parent && window.parent !== window) {
+    try { window.parent.postMessage({ type: 'INSIDE_NOVA_READY' }, '*'); } catch (e) {}
+  }
   requestAnimationFrame(frame);
 })();
 </script>

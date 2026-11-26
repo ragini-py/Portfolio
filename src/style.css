@@ -1393,7 +1393,7 @@ body.has-overlay .tip {
 
 /* ── Opening: details either side of the name ─────────────── */
 .opening { position: fixed; inset: 0; z-index: 11; pointer-events: none; }
-.op-center { position: absolute; left: 0; right: 0; top: 67%; text-align: center; animation: opIn 2.4s 1.8s var(--ease) both; }
+.op-center { position: absolute; left: 0; right: 0; top: 75%; text-align: center; animation: opIn 2.4s 1.8s var(--ease) both; }
 .op-role { display: inline-flex; align-items: center; gap: 22px; }
 .op-role b { font: 500 12px var(--mono); letter-spacing: 0.42em; text-transform: uppercase; padding-left: 0.42em; }
 .op-line { width: clamp(28px, 6vw, 90px); height: 1px; background: linear-gradient(90deg, transparent, var(--gold-hi)); }
@@ -1401,7 +1401,7 @@ body.has-overlay .tip {
 .op-sub { margin: 14px 0 0; font: italic 300 clamp(17px, 1.7vw, 24px) var(--serif); color: var(--dim); }
 
 .op-side {
-  position: absolute; bottom: calc(var(--pad) + 5vh); width: 170px;
+  position: absolute; bottom: calc(var(--pad) + 3vh); width: 170px;
   padding-left: 18px; border-left: 1px solid color-mix(in srgb, var(--gold) 60%, transparent);
   animation: opIn 2.4s 2.3s var(--ease) both;
 }

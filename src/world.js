@@ -828,19 +828,19 @@ export function createWorld({ canvas, content, reduced = false, callbacks = {} }
     // name
     const d1 = PATH[0][2] - NAME_Z;
     const visW1 = 2 * d1 * fov * aspect;
-    const s = clamp((visW1 * (wide ? 0.62 : 0.95)) / NAME_W, 0.25, 1.85);
+    const s = clamp((visW1 * (wide ? 0.45 : 0.82)) / NAME_W, 0.25, 1.85);
     nameGroup.scale.setScalar(s);
     nameMat.uniforms.uRadius.value = 3.4 * s;
     // flanking objects
     const d2 = PATH[0][2] - SIDE_Z;
     const visH2 = 2 * d2 * fov;
     const visW2 = visH2 * aspect;
-    sideScale = clamp(Math.min(visW2 * 0.115, visH2 * 0.22) / 3.4, 0.28, 1.25);
+    sideScale = clamp(Math.min(visW2 * 0.10, visH2 * 0.20) / 3.4, 0.25, 1.15);
     db.scale.setScalar(sideScale);
     prismGroup.scale.setScalar(sideScale);
     if (wide) {
-      dbBase.set(-visW2 * 0.31, visH2 * 0.11, SIDE_Z);
-      brBase.set(visW2 * 0.31, visH2 * 0.11, SIDE_Z);
+      dbBase.set(-visW2 * 0.33, visH2 * 0.12, SIDE_Z);
+      brBase.set(visW2 * 0.33, visH2 * 0.13, SIDE_Z);
       brYaw = -0.4;
     } else {
       dbBase.set(-visW2 * 0.22, visH2 * 0.3, SIDE_Z);
@@ -956,10 +956,12 @@ export function createWorld({ canvas, content, reduced = false, callbacks = {} }
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
+  const projectCount = content.projects.length;
   content.projects.forEach((pr_, i) => {
     const side = i % 2 ? 1 : -1;
     const g = new THREE.Group();
-    g.position.set(side * 4.4, 1.7, -112 - i * 14);
+    const z = -110 - i * (38 / Math.max(1, projectCount - 1));
+    g.position.set(side * 4.4, 1.7, z);
     g.rotation.y = -side * 0.5;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2, 0.025, 10, 160), goldBasic(0.95));
     const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.01, 6, 160), goldBasic(0.4));
